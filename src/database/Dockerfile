@@ -1,5 +1,5 @@
 # PostgreSQL 17 + pgvector (a CLIP képbeágyazások hasonlósági kereséséhez)
-FROM pgvector/pgvector:0.8.7-pg17-bookworm
+FROM pgvector/pgvector:1.0.0-pg17-bookworm
 # biztonsági frissítések: az alap-image címkéje ritkábban frissül, mint a Debian-csomagok
 # (a CI Trivy-kapuja a javítható HIGH/CRITICAL sebezhetőségeknél megállítja a kiadást)
 RUN apt-get update && apt-get -y upgrade --no-install-recommends \

@@ -1,0 +1,138 @@
+# A riasztási és SLI-szabályok unit tesztjei: make check-observability
+# (promtool test rules; a CI lint jobja is futtatja).
+rule_files:
+  - ../rules/slo.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 10% hibaarány (a hibakeret 20-szoros fogyása) → gyors burn-rate riasztás
+  - interval: 1m
+    input_series:
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/",status="200"}'
+        values: '0+900x120'
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/",status="500"}'
+        values: '0+100x120'
+      # a healthcheck sikerei nem "hígítják" a hibaarányt
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/healthz",status="200"}'
+        values: '0+100000x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PixieSLOBurnRateFast
+        exp_alerts:
+          - exp_labels: {severity: critical, slo: availability}
+            exp_annotations:
+              summary: "availability SLO: gyors hibakeret-fogyás"
+              description: "Az elmúlt órában a availability hibakeret 20.0-szeres ütemben fogy (a 30 napos keret ~2%-a/óra)."
+              runbook: docs/observability.md#riasztások-és-teendők
+    promql_expr_test:
+      - expr: round(pixie:slo_error_ratio:rate5m{slo="availability"}, 0.001)
+        eval_time: 30m
+        exp_samples:
+          - labels: '{slo="availability"}'
+            value: 0.1
+
+  # 0,1% hibaarány (a keret 0,2-szeres fogyása) → nincs riasztás
+  - interval: 1m
+    input_series:
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/",status="200"}'
+        values: '0+999x120'
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/",status="503"}'
+        values: '0+1x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: PixieSLOBurnRateFast
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: PixieSLOBurnRateMedium
+        exp_alerts: []
+
+  # késleltetés: a kérések 20%-a lassabb 500 ms-nál (cél: legfeljebb 5%) → 4-szeres fogyás,
+  # ez a lassú riasztás küszöbe fölött, a gyorsé alatt van
+  - interval: 1m
+    input_series:
+      - series: 'pixie_http_request_duration_seconds_bucket{service="frontend",method="GET",route="/",le="0.5"}'
+        values: '0+80x400'
+      - series: 'pixie_http_request_duration_seconds_count{service="frontend",method="GET",route="/"}'
+        values: '0+100x400'
+    promql_expr_test:
+      - expr: round(pixie:slo_burn_rate:1h{slo="latency"}, 0.01)
+        eval_time: 2h
+        exp_samples:
+          - labels: '{slo="latency"}'
+            value: 4
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: PixieSLOBurnRateFast
+        exp_alerts: []
+
+  # AI-keresés frissessége: a képek 10%-a 60 s-nál később lett kereshető → 10-szeres fogyás
+  - interval: 1m
+    input_series:
+      - series: 'pixie_embedding_lag_seconds_bucket{le="60.0"}'
+        values: '0+9x120'
+      - series: 'pixie_embedding_lag_seconds_count'
+        values: '0+10x120'
+    promql_expr_test:
+      - expr: round(pixie:slo_burn_rate:30m{slo="freshness"}, 0.01)
+        eval_time: 1h
+        exp_samples:
+          - labels: '{slo="freshness"}'
+            value: 10
+
+  # a CLIP-hívások >90%-a "unavailable" → riasztás; amíg sok a sikeres hívás, nincs
+  - interval: 1m
+    input_series:
+      - series: 'pixie_clip_requests_total{op="image",outcome="unavailable"}'
+        values: '0+3x20'
+      - series: 'pixie_clip_requests_total{op="image",outcome="ok"}'
+        values: '0+5x5 25+0x15'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: PixieClipUnavailable
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: PixieClipUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "A CLIP szolgáltatás nem válaszol"
+              description: "Az AI-keresés nem elérhető, az új képek beágyazása várakozik (a worker automatikusan pótolja)."
+              runbook: docs/observability.md#riasztások-és-teendők
+
+  # elérhetetlen metrikavégpont és beragadt beágyazási sor
+  - interval: 1m
+    input_series:
+      - series: 'up{job="backend",instance="backend:9100"}'
+        values: '1 1 0 0 0 0'
+      - series: 'pixie_embedding_pending_images{job="backend",instance="backend:9100"}'
+        values: '3x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PixieTargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: backend, instance: "backend:9100"}
+            exp_annotations:
+              summary: "A(z) backend metrikavégpontja nem elérhető"
+              description: "A Prometheus 1 perce nem éri el: backend:9100."
+              runbook: docs/observability.md#riasztások-és-teendők
+      - eval_time: 12m
+        alertname: PixieEmbeddingBacklog
+        exp_alerts:
+          - exp_labels: {severity: warning, job: backend, instance: "backend:9100"}
+            exp_annotations:
+              summary: "3 kép 10 perce vár beágyazásra"
+              description: "A képek nem jelennek meg az AI-keresésben; a CLIP lassú vagy nem elérhető."
+              runbook: docs/observability.md#riasztások-és-teendők
+
+  # hibátlan forgalom: a hibaszámláló idősora nem is létezik → hibaarány 0, nem "nincs adat"
+  - interval: 1m
+    input_series:
+      - series: 'pixie_http_requests_total{service="frontend",method="GET",route="/",status="200"}'
+        values: '0+100x60'
+    promql_expr_test:
+      - expr: pixie:slo_burn_rate:5m{slo="availability"}
+        eval_time: 30m
+        exp_samples:
+          - labels: 'pixie:slo_burn_rate:5m{slo="availability"}'
+            value: 0

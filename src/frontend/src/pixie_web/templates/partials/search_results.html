@@ -1,0 +1,36 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}
+{%- if error %}
+<div class="notice warn">{{ icon('warning') }}<div><strong>{{ error.title }}</strong><p>{{ error.message }}</p></div></div>
+{%- elif not q %}
+  {%- if kind == 'image' %}
+  <div class="notice ai">{{ icon('sparkles') }}<div><strong>Képkeresés szöveg alapján</strong>
+    <p>Írd le, mi legyen a képen. A CLIP modell a szöveget és a képeket ugyanabba a térbe ágyazza, és a leginkább hasonló képeket adja vissza – a leírástól és a hashtagektől függetlenül. Angol leírással a legpontosabb (pl. „sunset over the sea”).</p></div></div>
+  {%- elif kind == 'user' %}<p class="muted hint">Keress felhasználónévre vagy névre.</p>
+  {%- else %}<p class="muted hint">Keress hashtagre – a # jel nem kötelező.</p>{% endif %}
+{%- elif kind == 'hashtag' %}
+  <ul class="result-list">
+  {%- for h in results.hashtags %}
+    <li><a class="user-row" href="{{ url_for('search.tag', tag=h.tag) }}"><span class="avatar m tag-avatar">{{ icon('hash') }}</span>
+      <span class="user-row-text"><strong>#{{ h.tag }}</strong><span class="muted">{{ h.post_count|count }} bejegyzés</span></span></a></li>
+  {%- else %}<li class="empty muted">Nincs találat erre: „{{ results.query }}”.</li>{% endfor %}
+  </ul>
+{%- elif kind == 'user' %}
+  <ul class="result-list">
+  {%- for u in results.users %}
+    <li><a class="user-row" href="{{ url_for('users.profile', username=u.username) }}">{{ avatar(u, 'm') }}
+      <span class="user-row-text"><strong>{{ u.username }}</strong><span class="muted">{{ u.display_name }}{{ ' · ' if u.display_name }}{{ u.follower_count|count }} követő</span></span></a></li>
+  {%- else %}<li class="empty muted">Nincs ilyen felhasználó.</li>{% endfor %}
+  </ul>
+{%- else %}
+  {%- if results.images %}
+  <p class="muted small">A „{{ results.query }}” leíráshoz leginkább hasonló {{ results.images|length }} kép (CLIP koszinusz-hasonlóság szerint).</p>
+  <div class="grid">
+  {%- for hit in results.images %}
+    <a class="tile" href="{{ url_for('posts.view', post_id=hit.post_id) }}" title="{{ hit.author }} · hasonlóság: {{ '%.3f'|format(hit.score) }}">
+      <img src="{{ url_for('posts.media', image_id=hit.image_id, size='thumb') }}" alt="{{ hit.author }} képe" loading="lazy" decoding="async">
+      <span class="tile-score">{{ '%.0f'|format(hit.score * 100) }}%</span>
+    </a>
+  {%- endfor %}
+  </div>
+  {%- else %}<p class="empty muted">Még nincs feldolgozott kép. Az új képek beágyazása néhány másodpercet vesz igénybe.</p>{% endif %}
+{%- endif %}

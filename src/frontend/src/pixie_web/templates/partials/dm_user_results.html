@@ -1,0 +1,6 @@
+{% from "partials/macros.html" import user_row %}
+{%- for u in users if u.username != me %}
+<li>{{ user_row(u, url_for('messages.thread', username=u.username)) }}</li>
+{%- else %}
+{%- if q %}<li class="empty muted">Nincs ilyen felhasználó.</li>{% endif %}
+{%- endfor %}

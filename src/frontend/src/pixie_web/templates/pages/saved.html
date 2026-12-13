@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% block title %}Mentett{% endblock %}{% block content %}
+<section class="profile">
+  <h1 class="page-title">{{ icon('bookmark') }} Mentett posztok</h1>
+  <p class="muted">Csak te látod, mit mentettél el.</p>
+  {%- if page.items %}
+  <div class="grid">{% with more_url = url_for('users.saved_grid') %}{% include "partials/grid_items.html" %}{% endwith %}</div>
+  {%- else %}
+  <div class="empty-state small"><span class="empty-icon">{{ icon('bookmark') }}</span><h2>Még nincs mentett poszt</h2>
+    <p class="muted">A posztok alatti könyvjelző ikonnal mentheted el, amit később újra megnéznél.</p></div>
+  {%- endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% from "partials/icons.html" import icon %}<button type="button" class="act save {{ 'is-on' if post.viewer.saved }}" id="save-{{ post.id }}"
+  hx-{{ 'delete' if post.viewer.saved else 'put' }}="{{ url_for('posts.save', post_id=post.id) }}" hx-swap="outerHTML" hx-boost="false"
+  aria-pressed="{{ 'true' if post.viewer.saved else 'false' }}" aria-label="{{ 'Eltávolítás a mentettek közül' if post.viewer.saved else 'Mentés' }}">
+  {{ icon('bookmark-fill' if post.viewer.saved else 'bookmark') }}</button>

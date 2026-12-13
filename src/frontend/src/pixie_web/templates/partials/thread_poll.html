@@ -1,0 +1,3 @@
+{% for m in messages %}{% include "partials/bubble.html" %}{% endfor %}
+<li id="poller" class="poller" aria-hidden="true" hx-get="{{ url_for('messages.poll', username=peer) }}?after={{ after }}"
+    hx-trigger="every 3s, dm-sent from:body" hx-swap="outerHTML" hx-boost="false"></li>

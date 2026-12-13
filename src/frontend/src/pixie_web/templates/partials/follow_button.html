@@ -1,0 +1,7 @@
+{#- variant: profile (nagy gomb a profilon) | list (kicsi, listákban) -#}
+{%- set following = profile.viewer.follows if profile.viewer is defined else profile.viewer_follows -%}
+<button type="button" class="btn {{ 'secondary' if following else 'primary' }} {{ 'small' if variant == 'list' }}" id="follow-{{ profile.username|replace('.', '-') }}-{{ variant }}"
+  hx-{{ 'delete' if following else 'put' }}="{{ url_for('users.follow', username=profile.username, variant=variant) }}"
+  hx-swap="outerHTML" hx-boost="false">
+  {{- 'Követed' if following else ('Visszakövetés' if profile.viewer is defined and profile.viewer.follows_you else 'Követés') -}}
+</button>

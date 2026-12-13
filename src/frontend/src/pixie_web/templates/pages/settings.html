@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar, csrf %}{% block title %}Beállítások{% endblock %}{% block content %}
+<section class="narrow">
+  <h1 class="page-title">Profil szerkesztése</h1>
+  <div class="card avatar-card">
+    {{ avatar(profile, 'l') }}
+    <div class="avatar-card-text"><strong>{{ profile.username }}</strong><span class="muted">{{ profile.display_name }}</span></div>
+    <form method="post" action="{{ url_for('users.avatar_upload') }}" enctype="multipart/form-data" hx-boost="false" data-autosubmit>
+      {{ csrf() }}
+      <label class="btn primary small">Profilkép módosítása<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" class="visually-hidden" required></label>
+    </form>
+    {%- if profile.avatar_version %}
+    <form method="post" action="{{ url_for('users.avatar_delete') }}" hx-boost="false">{{ csrf() }}<button class="link danger" type="submit">Eltávolítás</button></form>
+    {%- endif %}
+  </div>
+  <form class="card stack" method="post" action="{{ url_for('users.settings') }}">
+    {{ csrf() }}
+    <label class="field-label" for="display_name">Név</label>
+    <input id="display_name" name="display_name" maxlength="50" value="{{ profile.display_name }}" autocomplete="name">
+    <label class="field-label" for="bio">Bemutatkozás</label>
+    <textarea id="bio" name="bio" rows="3" maxlength="300" data-counter-for="bio-count">{{ profile.bio }}</textarea>
+    <div class="row between"><span class="muted small">A #hashtagek és @említések linkként jelennek meg.</span><span class="muted small" id="bio-count">0/300</span></div>
+    <div class="row end"><button class="btn primary" type="submit">Mentés</button></div>
+  </form>
+</section>
+{% endblock %}

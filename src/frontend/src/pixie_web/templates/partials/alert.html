@@ -1,0 +1,12 @@
+{% from "partials/icons.html" import icon %}
+{%- set icons = {'error': 'xcircle', 'warning': 'warning', 'info': 'info', 'success': 'check'} -%}
+<div class="alert-pop {{ alert.kind }}" data-alert data-kind="{{ alert.kind }}"
+     role="{{ 'alert' if alert.kind in ('error', 'warning') else 'status' }}">
+  <div class="alert-icon">{{ icon(icons.get(alert.kind, 'info')) }}</div>
+  <div class="alert-text">
+    <strong data-alert-title>{{ alert.title }}</strong>
+    <p data-alert-message>{{ alert.message }}</p>
+  </div>
+  <button type="button" class="alert-close" data-dismiss aria-label="Bezárás">{{ icon('xmark') }}</button>
+  <span class="alert-timer" aria-hidden="true"></span>
+</div>

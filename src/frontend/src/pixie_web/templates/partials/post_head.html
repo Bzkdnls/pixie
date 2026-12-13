@@ -1,0 +1,15 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}
+<header class="post-head">
+  <a href="{{ url_for('users.profile', username=post.author.username) }}" class="post-author">
+    {{ avatar(post.author, 's') }}<strong>{{ post.author.username }}</strong></a>
+  <span class="muted">•</span>
+  <a class="muted" href="{{ url_for('posts.view', post_id=post.id) }}"><time datetime="{{ post.created_at.isoformat() }}" title="{{ post.created_at|full_date }}">{{ post.created_at|ago }}</time></a>
+  {%- if post.viewer.is_author %}
+  <details class="menu">
+    <summary aria-label="További műveletek">{{ icon('more') }}</summary>
+    <div class="menu-panel">
+      <button type="button" class="danger" hx-post="{{ url_for('posts.delete', post_id=post.id) }}" hx-confirm="Biztosan törlöd a posztot? Ez nem vonható vissza." hx-boost="false">{{ icon('trash') }} Törlés</button>
+    </div>
+  </details>
+  {%- endif %}
+</header>

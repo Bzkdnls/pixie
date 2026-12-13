@@ -1,0 +1,186 @@
+name: pixie
+
+# Hálózatok (kívülről csak a frontend és a Grafana érhető el, az is csak a 127.0.0.1-en):
+#   edge        – frontend ↔ host
+#   app_net     – frontend ↔ backend                   (internal)
+#   data_net    – backend / migrate ↔ db               (internal)
+#   ml_net      – backend ↔ clip                       (internal)
+#   metrics_net – prometheus → backend / frontend :9100 (internal, csak metrikagyűjtés)
+#   obs_net     – grafana → prometheus                 (internal)
+#   obs_edge    – grafana ↔ host
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# minden alkalmazásszolgáltatás JSON-sorokat ír a stdout-ra (docker compose logs | jq)
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
+
+services:
+  db:
+    build: ./src/database
+    environment:
+      POSTGRES_DB: pixie
+      POSTGRES_USER: pixie_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password, db_app_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data_net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pixie_owner -d pixie"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  migrate:
+    <<: *hardening
+    build: {context: ., dockerfile: src/database/Dockerfile.tools}
+    command: ["migrate"]
+    environment:
+      DB_HOST: db
+      DB_NAME: pixie
+      DB_USER: pixie_owner
+      DB_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password]
+    depends_on: {db: {condition: service_healthy}}
+    networks: [data_net]
+
+  # CLIP (ViT-B/32, ONNX q4f16) szöveg- és képbeágyazás; a modell az image-ben van
+  clip:
+    <<: *hardening
+    build: {context: ., dockerfile: src/clip/Dockerfile}
+    environment:
+      CLIP_THREADS: "2"
+      CLIP_CONCURRENCY: "2"
+      LOG_FORMAT: json
+    logging: *logging
+    networks: [ml_net]
+    mem_limit: 1g
+    restart: unless-stopped
+
+  backend:
+    <<: *hardening
+    build: {context: ., dockerfile: src/backend/Dockerfile}
+    environment:
+      DB_HOST: db
+      DB_NAME: pixie
+      DB_USER: pixie_app
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+      INTERNAL_TOKEN_FILE: /run/secrets/internal_token
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      CLIP_URL: http://clip:8000
+      LOG_FORMAT: json
+      METRICS_PORT: "9100"
+    secrets: [db_app_password, internal_token, jwt_secret]
+    tmpfs: [/tmp]
+    logging: *logging
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      # a backend CLIP nélkül is működik (a beágyazás később pótlódik)
+      clip: {condition: service_started}
+    networks: [app_net, data_net, ml_net, metrics_net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; t=open('/run/secrets/internal_token').read().strip(); u.urlopen(u.Request('http://127.0.0.1:8000/healthz', headers={'X-Internal-Token': t}), timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    <<: *hardening
+    build: {context: ., dockerfile: src/frontend/Dockerfile}
+    environment:
+      BACKEND_URL: http://backend:8000
+      INTERNAL_TOKEN_FILE: /run/secrets/internal_token
+      FLASK_SECRET_FILE: /run/secrets/flask_secret
+      # a stack sima HTTP-n, csak a 127.0.0.1-en érhető el → a süti nem lehet "Secure";
+      # HTTPS-t végző reverse proxy mögött: SECURE_COOKIES=1 (HSTS-sel együtt)
+      SECURE_COOKIES: ${SECURE_COOKIES:-0}
+      LOG_FORMAT: json
+      METRICS_PORT: "9100"
+      # a gunicorn workerek metrikái itt gyűlnek, a master összesítve szolgálja ki (tmpfs)
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    secrets: [internal_token, flask_secret]
+    tmpfs: [/tmp]
+    logging: *logging
+    ports: ["127.0.0.1:${PORT:-8080}:8000"]
+    depends_on: {backend: {condition: service_healthy}}
+    networks: [edge, app_net, metrics_net]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # ---- megfigyelhetőség (docs/observability.md) ----
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # a 30 napos SLO-ablakhoz legalább ennyi előzmény kell
+      - --storage.tsdb.retention.time=35d
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    networks: [metrics_net, obs_net]
+    depends_on: {backend: {condition: service_healthy}, frontend: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/pixie.json
+    secrets: [grafana_admin_password]
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    tmpfs: [/tmp]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    networks: [obs_edge, obs_net]
+    depends_on: {prometheus: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      retries: 12
+    restart: unless-stopped
+
+networks:
+  edge: {}
+  app_net: {internal: true}
+  data_net: {internal: true}
+  ml_net: {internal: true}
+  metrics_net: {internal: true}
+  obs_net: {internal: true}
+  obs_edge: {}
+
+volumes:
+  pgdata: {}
+  promdata: {}
+  grafanadata: {}
+
+secrets:
+  db_owner_password: {file: ./secrets/db_owner_password}
+  db_app_password:   {file: ./secrets/db_app_password}
+  internal_token:    {file: ./secrets/internal_token}
+  jwt_secret:        {file: ./secrets/jwt_secret}
+  flask_secret:      {file: ./secrets/flask_secret}
+  grafana_admin_password: {file: ./secrets/grafana_admin_password}

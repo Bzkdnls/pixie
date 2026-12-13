@@ -1,0 +1,6 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import user_row %}
+<dialog class="sheet" data-sheet aria-labelledby="likers-title">
+  <header class="sheet-head"><h2 id="likers-title">Kedvelések</h2>
+    <button type="button" class="icon-btn" data-close aria-label="Bezárás">{{ icon('xmark') }}</button></header>
+  <ul class="user-list">{% for u in users %}<li>{{ user_row(u) }}</li>{% else %}<li class="empty muted">Még senki.</li>{% endfor %}</ul>
+</dialog>

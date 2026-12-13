@@ -1,0 +1,3 @@
+<a class="view-comments" id="cc-{{ post.id }}" href="{{ url_for('posts.view', post_id=post.id) }}"{% if oob %} hx-swap-oob="true"{% endif %}{% if not post.comment_count %} hidden{% endif %}>
+  {%- if post.comment_count == 0 -%}{%- elif post.comment_count == 1 -%}1 hozzászólás megtekintése{%- else -%}Mind a {{ post.comment_count|count }} hozzászólás megtekintése{%- endif -%}
+</a>

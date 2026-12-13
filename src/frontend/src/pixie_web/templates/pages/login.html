@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import csrf %}{% block title %}Belépés{% endblock %}{% block body_class %}auth-body{% endblock %}{% block content %}
+<div class="auth">
+  <div class="auth-card{{ ' shake' if shake }}">
+    <div class="auth-brand"><span class="brand-mark large">{{ icon('logo') }}</span><span class="brand-text">Pixie</span></div>
+    <p class="muted center">Oszd meg a pillanataidat a barátaiddal.</p>
+    <form method="post" class="stack" action="{{ url_for('auth.login') }}" hx-post="{{ url_for('auth.login') }}" hx-swap="none" hx-disabled-elt="find button">
+      {{ csrf() }}<input type="hidden" name="next" value="{{ next or '' }}">
+      <input name="username" value="{{ username or '' }}" placeholder="Felhasználónév" autocomplete="username" aria-label="Felhasználónév" required autofocus>
+      <input type="password" name="password" placeholder="Jelszó" autocomplete="current-password" aria-label="Jelszó" required>
+      <button class="btn primary block" type="submit">Belépés</button>
+    </form>
+  </div>
+  <div class="auth-card alt">Nincs még fiókod? <a href="{{ url_for('auth.register') }}">Regisztráció</a></div>
+</div>
+{% endblock %}

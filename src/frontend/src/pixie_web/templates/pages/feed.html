@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% block title %}Kezdőlap{% endblock %}{% block main_class %}with-rail{% endblock %}{% block content %}
+<section class="feed" aria-label="Hírfolyam">
+  {%- if page.items %}
+  {% include "partials/feed_items.html" %}
+  {%- else %}
+  <div class="empty-state">
+    <span class="empty-icon">{{ icon('photo') }}</span>
+    <h1>Üdv a Pixie-n!</h1>
+    <p class="muted">Kövess másokat, és az ő posztjaik itt jelennek meg. Vagy oszd meg az első képedet.</p>
+    <a class="btn primary" href="{{ url_for('posts.create') }}">{{ icon('create') }} Új poszt</a>
+  </div>
+  {%- if suggestions %}
+  <div class="card suggestions-card">
+    <h2 class="section-title">Javasolt fiókok</h2>
+    {% include "partials/suggestions.html" %}
+  </div>
+  {%- endif %}
+  {%- endif %}
+</section>
+<aside class="rail" aria-label="Javaslatok">
+  {%- if suggestions and page.items %}
+  <h2 class="section-title">Neked javasolt</h2>
+  {% include "partials/suggestions.html" %}
+  {%- endif %}
+  <p class="rail-foot muted">Pixie · Felhő és DevOps beadandó</p>
+</aside>
+{% endblock %}

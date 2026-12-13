@@ -1,0 +1,219 @@
+# SLI-k, SLO-k és riasztások. Részletes leírás és indoklás: docs/observability.md
+#
+# Minden SLO-hoz: pixie:slo_error_ratio:rate<ablak> = a "rossz" események aránya az ablakban,
+# pixie:slo_burn_rate:<ablak> = ennek és a hibakeretnek (1 - cél) a hányadosa.
+# A hibaszámláló idősora csak az első 5xx után jön létre: addig az "or vector(0)" adja a 0-t.
+# A riasztások a Google SRE Workbook többablakos burn-rate módszerét követik:
+#   gyors  (critical): 1h és 5m ablakban is > 14.4  → a 30 napos keret 2%-a 1 óra alatt elfogy
+#   közepes (critical): 6h és 30m ablakban is > 6   → a keret 5%-a 6 óra alatt
+#   lassú  (warning):  3d és 6h ablakban is > 1    → a keret a 30 napos időszak vége előtt elfogy
+groups:
+  - name: pixie-slo-targets
+    rules:
+      # availability: a felhasználói kérések (frontend, /healthz és statikus fájlok nélkül) legalább 99,5%-a nem 5xx
+      - record: pixie:slo_objective
+        expr: vector(0.995)
+        labels: {slo: availability}
+      - record: pixie:slo_error_budget
+        expr: vector(1 - 0.995)
+        labels: {slo: availability}
+      # latency: a felhasználói kérések (a képfeltöltés nélkül) legalább 95%-a 500 ms alatt teljesül
+      - record: pixie:slo_objective
+        expr: vector(0.95)
+        labels: {slo: latency}
+      - record: pixie:slo_error_budget
+        expr: vector(1 - 0.95)
+        labels: {slo: latency}
+      # freshness: a feltöltött képek legalább 99%-a 60 másodpercen belül kereshető az AI-keresésben
+      - record: pixie:slo_objective
+        expr: vector(0.99)
+        labels: {slo: freshness}
+      - record: pixie:slo_error_budget
+        expr: vector(1 - 0.99)
+        labels: {slo: freshness}
+
+  - name: pixie-sli
+    interval: 30s
+    rules:
+      - record: pixie:slo_error_ratio:rate5m
+        expr: |
+          (sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*",status=~"5.."}[5m])) or vector(0))
+          /
+          sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*"}[5m]))
+        labels: {slo: availability}
+      - record: pixie:slo_error_ratio:rate30m
+        expr: |
+          (sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*",status=~"5.."}[30m])) or vector(0))
+          /
+          sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*"}[30m]))
+        labels: {slo: availability}
+      - record: pixie:slo_error_ratio:rate1h
+        expr: |
+          (sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*",status=~"5.."}[1h])) or vector(0))
+          /
+          sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*"}[1h]))
+        labels: {slo: availability}
+      - record: pixie:slo_error_ratio:rate6h
+        expr: |
+          (sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*",status=~"5.."}[6h])) or vector(0))
+          /
+          sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*"}[6h]))
+        labels: {slo: availability}
+      - record: pixie:slo_error_ratio:rate3d
+        expr: |
+          (sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*",status=~"5.."}[3d])) or vector(0))
+          /
+          sum(rate(pixie_http_requests_total{service="frontend",route!~"/healthz|/static/.*"}[3d]))
+        labels: {slo: availability}
+      - record: pixie:slo_error_ratio:rate5m
+        expr: |
+          1 - (
+            sum(rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*|/create",le="0.5"}[5m]))
+            /
+            sum(rate(pixie_http_request_duration_seconds_count{service="frontend",route!~"/healthz|/static/.*|/create"}[5m]))
+          )
+        labels: {slo: latency}
+      - record: pixie:slo_error_ratio:rate30m
+        expr: |
+          1 - (
+            sum(rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*|/create",le="0.5"}[30m]))
+            /
+            sum(rate(pixie_http_request_duration_seconds_count{service="frontend",route!~"/healthz|/static/.*|/create"}[30m]))
+          )
+        labels: {slo: latency}
+      - record: pixie:slo_error_ratio:rate1h
+        expr: |
+          1 - (
+            sum(rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*|/create",le="0.5"}[1h]))
+            /
+            sum(rate(pixie_http_request_duration_seconds_count{service="frontend",route!~"/healthz|/static/.*|/create"}[1h]))
+          )
+        labels: {slo: latency}
+      - record: pixie:slo_error_ratio:rate6h
+        expr: |
+          1 - (
+            sum(rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*|/create",le="0.5"}[6h]))
+            /
+            sum(rate(pixie_http_request_duration_seconds_count{service="frontend",route!~"/healthz|/static/.*|/create"}[6h]))
+          )
+        labels: {slo: latency}
+      - record: pixie:slo_error_ratio:rate3d
+        expr: |
+          1 - (
+            sum(rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*|/create",le="0.5"}[3d]))
+            /
+            sum(rate(pixie_http_request_duration_seconds_count{service="frontend",route!~"/healthz|/static/.*|/create"}[3d]))
+          )
+        labels: {slo: latency}
+      - record: pixie:slo_error_ratio:rate5m
+        expr: |
+          1 - (
+            sum(rate(pixie_embedding_lag_seconds_bucket{le="60.0"}[5m]))
+            /
+            sum(rate(pixie_embedding_lag_seconds_count[5m]))
+          )
+        labels: {slo: freshness}
+      - record: pixie:slo_error_ratio:rate30m
+        expr: |
+          1 - (
+            sum(rate(pixie_embedding_lag_seconds_bucket{le="60.0"}[30m]))
+            /
+            sum(rate(pixie_embedding_lag_seconds_count[30m]))
+          )
+        labels: {slo: freshness}
+      - record: pixie:slo_error_ratio:rate1h
+        expr: |
+          1 - (
+            sum(rate(pixie_embedding_lag_seconds_bucket{le="60.0"}[1h]))
+            /
+            sum(rate(pixie_embedding_lag_seconds_count[1h]))
+          )
+        labels: {slo: freshness}
+      - record: pixie:slo_error_ratio:rate6h
+        expr: |
+          1 - (
+            sum(rate(pixie_embedding_lag_seconds_bucket{le="60.0"}[6h]))
+            /
+            sum(rate(pixie_embedding_lag_seconds_count[6h]))
+          )
+        labels: {slo: freshness}
+      - record: pixie:slo_error_ratio:rate3d
+        expr: |
+          1 - (
+            sum(rate(pixie_embedding_lag_seconds_bucket{le="60.0"}[3d]))
+            /
+            sum(rate(pixie_embedding_lag_seconds_count[3d]))
+          )
+        labels: {slo: freshness}
+
+  - name: pixie-slo-burn-rate
+    interval: 30s
+    rules:
+      - record: pixie:slo_burn_rate:5m
+        expr: pixie:slo_error_ratio:rate5m / on(slo) group_left() pixie:slo_error_budget
+      - record: pixie:slo_burn_rate:30m
+        expr: pixie:slo_error_ratio:rate30m / on(slo) group_left() pixie:slo_error_budget
+      - record: pixie:slo_burn_rate:1h
+        expr: pixie:slo_error_ratio:rate1h / on(slo) group_left() pixie:slo_error_budget
+      - record: pixie:slo_burn_rate:6h
+        expr: pixie:slo_error_ratio:rate6h / on(slo) group_left() pixie:slo_error_budget
+      - record: pixie:slo_burn_rate:3d
+        expr: pixie:slo_error_ratio:rate3d / on(slo) group_left() pixie:slo_error_budget
+
+  - name: pixie-slo-alerts
+    rules:
+      - alert: PixieSLOBurnRateFast
+        expr: pixie:slo_burn_rate:1h > 14.4 and pixie:slo_burn_rate:5m > 14.4
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.slo }} SLO: gyors hibakeret-fogyás"
+          description: "Az elmúlt órában a {{ $labels.slo }} hibakeret {{ $value | printf \"%.1f\" }}-szeres ütemben fogy (a 30 napos keret ~2%-a/óra)."
+          runbook: docs/observability.md#riasztások-és-teendők
+      - alert: PixieSLOBurnRateMedium
+        expr: pixie:slo_burn_rate:6h > 6 and pixie:slo_burn_rate:30m > 6
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.slo }} SLO: tartós hibakeret-fogyás"
+          description: "6 órája a {{ $labels.slo }} hibakeret {{ $value | printf \"%.1f\" }}-szeres ütemben fogy."
+          runbook: docs/observability.md#riasztások-és-teendők
+      - alert: PixieSLOBurnRateSlow
+        expr: pixie:slo_burn_rate:3d > 1 and pixie:slo_burn_rate:6h > 1
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.slo }} SLO: a hibakeret az időszak vége előtt elfogy"
+          description: "3 napos átlagban a {{ $labels.slo }} hibakeret a tervezettnél gyorsabban fogy."
+          runbook: docs/observability.md#riasztások-és-teendők
+
+  - name: pixie-components
+    rules:
+      - alert: PixieTargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "A(z) {{ $labels.job }} metrikavégpontja nem elérhető"
+          description: "A Prometheus 1 perce nem éri el: {{ $labels.instance }}."
+          runbook: docs/observability.md#riasztások-és-teendők
+      - alert: PixieClipUnavailable
+        # a CLIP-hívások legalább 90%-a sikertelen; rövid ablak, hogy a kiesés előtti sikeres
+        # hívások ne késleltessék az észlelést (a mért kísérletben az 5 perces ablak elnyomta)
+        expr: |
+          sum(rate(pixie_clip_requests_total{outcome="unavailable"}[2m]))
+          / sum(rate(pixie_clip_requests_total[2m])) > 0.9
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "A CLIP szolgáltatás nem válaszol"
+          description: "Az AI-keresés nem elérhető, az új képek beágyazása várakozik (a worker automatikusan pótolja)."
+          runbook: docs/observability.md#riasztások-és-teendők
+      - alert: PixieEmbeddingBacklog
+        expr: pixie_embedding_pending_images > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} kép 10 perce vár beágyazásra"
+          description: "A képek nem jelennek meg az AI-keresésben; a CLIP lassú vagy nem elérhető."
+          runbook: docs/observability.md#riasztások-és-teendők

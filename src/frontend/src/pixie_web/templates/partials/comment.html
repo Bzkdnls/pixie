@@ -1,0 +1,12 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}
+<li class="comment" id="comment-{{ comment.id }}">
+  <a href="{{ url_for('users.profile', username=comment.author.username) }}" class="comment-avatar">{{ avatar(comment.author, 's') }}</a>
+  <div class="comment-body">
+    <p><a class="uname" href="{{ url_for('users.profile', username=comment.author.username) }}">{{ comment.author.username }}</a> {{ comment.body|rich }}</p>
+    <span class="meta"><time datetime="{{ comment.created_at.isoformat() }}" title="{{ comment.created_at|full_date }}">{{ comment.created_at|ago }}</time>
+    {%- if comment.can_delete %}
+      <button type="button" class="link danger" hx-delete="{{ url_for('posts.delete_comment', post_id=post_id or post.id, comment_id=comment.id) }}"
+              hx-target="#comment-{{ comment.id }}" hx-swap="delete" hx-confirm="Biztosan törlöd a hozzászólást?" hx-boost="false">Törlés</button>
+    {%- endif %}</span>
+  </div>
+</li>

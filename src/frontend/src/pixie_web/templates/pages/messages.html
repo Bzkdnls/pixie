@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}{% block title %}{{ ('Üzenet · ' ~ thread.user.username) if thread else 'Üzenetek' }}{% endblock %}{% block main_class %}full{% endblock %}{% block content %}
+<section class="dm {{ 'has-thread' if thread }}">
+  <aside class="dm-list" aria-label="Beszélgetések">
+    <header class="dm-list-head"><h1>Üzenetek</h1>
+      <button type="button" class="icon-btn" data-open-sheet="#new-dm" aria-label="Új üzenet">{{ icon('edit') }}</button></header>
+    <ul class="conversations">
+    {%- for c in conversations %}
+      <li><a class="conv {{ 'is-current' if thread and thread.user.username == c.user.username }} {{ 'unread' if c.unread_count }}" href="{{ url_for('messages.thread', username=c.user.username) }}">
+        {{ avatar(c.user, 'l') }}
+        <span class="conv-text"><strong>{{ c.user.display_name or c.user.username }}</strong>
+          <span class="conv-last">{{ 'Te: ' if c.last_message.from_me }}{{ c.last_message.body|truncate(60) }} · {{ c.last_message.created_at|ago }}</span></span>
+        {%- if c.unread_count %}<span class="unread-dot" aria-label="{{ c.unread_count }} olvasatlan"></span>{% endif %}
+      </a></li>
+    {%- else %}
+      <li class="empty muted">Még nincs beszélgetésed.</li>
+    {%- endfor %}
+    </ul>
+  </aside>
+  <section class="dm-thread" aria-label="Beszélgetés">
+  {%- if thread %}
+    <header class="thread-head">
+      <a class="icon-btn back-btn" href="{{ url_for('messages.inbox') }}" aria-label="Vissza">{{ icon('arrow-left') }}</a>
+      <a class="user-row" href="{{ url_for('users.profile', username=thread.user.username) }}">{{ avatar(thread.user, 's') }}
+        <span class="user-row-text"><strong>{{ thread.user.display_name or thread.user.username }}</strong><span class="muted">{{ thread.user.username }}</span></span></a>
+    </header>
+    <div class="thread-scroll" data-thread-scroll>
+      <ol class="bubbles" id="bubbles">
+        {% include "partials/thread_older.html" %}
+        {% with messages = thread.messages, after = (thread.messages[-1].id if thread.messages else 0) %}{% include "partials/thread_poll.html" %}{% endwith %}
+      </ol>
+      {%- if not thread.messages %}<p class="muted empty center" data-empty-thread>Küldd el az első üzenetet {{ thread.user.username }} számára.</p>{% endif %}
+    </div>
+    <form class="composer" hx-post="{{ url_for('messages.send', username=thread.user.username) }}" hx-swap="none" hx-boost="false" data-reset-on-success>
+      <textarea name="body" rows="1" maxlength="2000" placeholder="Üzenet…" aria-label="Üzenet" required data-enter-submit></textarea>
+      <button class="link strong" type="submit">Küldés</button>
+    </form>
+  {%- else %}
+    <div class="empty-state">
+      <span class="empty-icon ring">{{ icon('send') }}</span>
+      <h2>Üzeneteid</h2>
+      <p class="muted">Küldj privát üzenetet egy ismerősödnek.</p>
+      <button type="button" class="btn primary" data-open-sheet="#new-dm">Üzenet küldése</button>
+    </div>
+  {%- endif %}
+  </section>
+</section>
+<dialog class="sheet" id="new-dm" aria-labelledby="new-dm-title">
+  <header class="sheet-head"><h2 id="new-dm-title">Új üzenet</h2><button type="button" class="icon-btn" data-close aria-label="Bezárás">{{ icon('xmark') }}</button></header>
+  <div class="sheet-body">
+    <div class="search-input">{{ icon('search') }}
+      <input type="search" name="q" placeholder="Címzett keresése…" autocomplete="off" aria-label="Címzett keresése"
+             hx-get="{{ url_for('messages.new') }}" hx-trigger="input changed delay:300ms" hx-target="#dm-user-results" hx-boost="false"></div>
+    <ul class="user-list" id="dm-user-results"></ul>
+  </div>
+</dialog>
+{% endblock %}

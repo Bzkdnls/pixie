@@ -1,0 +1,20 @@
+{#- Képkarusszel: görgetés-illesztés (scroll-snap), nyilak, pöttyök; dupla koppintás = kedvelés -#}
+{% from "partials/icons.html" import icon %}
+{%- set n = post.images|length -%}
+<div class="carousel ar-{{ post.aspect }}" data-carousel{% if n > 1 %} data-count="{{ n }}"{% endif %}>
+  <div class="track" data-track tabindex="0" aria-label="{{ n }} kép" aria-roledescription="karusszel">
+    {%- for img in post.images %}
+    <figure class="slide" aria-label="{{ loop.index }}. kép / {{ n }}">
+      <img src="{{ url_for('posts.media', image_id=img.id, size='full') }}" width="{{ img.width }}" height="{{ img.height }}"
+           alt="{{ post.author.username }} képe{% if n > 1 %} ({{ loop.index }}/{{ n }}){% endif %}" {% if not loop.first or lazy %}loading="lazy" {% endif %}decoding="async" draggable="false">
+    </figure>
+    {%- endfor %}
+  </div>
+  {%- if n > 1 %}
+  <button type="button" class="car-btn prev" data-prev aria-label="Előző kép" hidden>{{ icon('chev-left') }}</button>
+  <button type="button" class="car-btn next" data-next aria-label="Következő kép">{{ icon('chev-right') }}</button>
+  <span class="car-counter" data-counter>1/{{ n }}</span>
+  <div class="car-dots" aria-hidden="true">{% for _ in post.images %}<span class="{{ 'is-on' if loop.first }}"></span>{% endfor %}</div>
+  {%- endif %}
+  <span class="heart-burst" aria-hidden="true">{{ icon('heart-fill') }}</span>
+</div>

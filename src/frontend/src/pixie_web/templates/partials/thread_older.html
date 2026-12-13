@@ -1,0 +1,7 @@
+{%- if thread.older_cursor %}
+<li class="older">
+  <button type="button" class="link" hx-get="{{ url_for('messages.older', username=peer) }}?cursor={{ thread.older_cursor|urlencode }}"
+          hx-target="closest li" hx-swap="outerHTML" hx-boost="false">Korábbi üzenetek</button>
+</li>
+{%- endif %}
+{%- if older_page is defined and older_page %}{% for m in thread.messages %}{% include "partials/bubble.html" %}{% endfor %}{% endif %}

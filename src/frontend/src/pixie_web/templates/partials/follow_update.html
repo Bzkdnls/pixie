@@ -1,0 +1,4 @@
+{% include "partials/follow_button.html" %}
+{%- if variant == 'profile' %}
+<a class="stat" id="stat-followers" hx-swap-oob="true" href="{{ url_for('users.connections', username=profile.username, kind='followers') }}"><strong>{{ profile.follower_count|count }}</strong> követő</a>
+{%- endif %}

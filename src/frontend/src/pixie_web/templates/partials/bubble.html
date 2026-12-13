@@ -1,0 +1,4 @@
+<li class="bubble {{ 'me' if m.from_me else 'them' }}" data-id="{{ m.id }}">
+  <p>{{ m.body }}</p>
+  <time datetime="{{ m.created_at.isoformat() }}" title="{{ m.created_at|full_date }}">{{ m.created_at|ago }}{% if m.from_me and m.read %} · Látta{% endif %}</time>
+</li>

@@ -1,0 +1,196 @@
+# Folyamatos integráció: minden push és pull request ugyanazokat a Makefile-célokat futtatja,
+# mint a fejlesztő gépén, így a helyi és a CI-ellenőrzés nem tér el egymástól.
+#
+#   lint         ruff + pyright (strict) + Prometheus-szabályok tesztjei (promtool)
+#   unit         unit tesztek lefedettséggel, a futtatókörnyezetek Python-verzióin
+#   integration  API-tesztek valódi PostgreSQL + pgvector adatbázison
+#   stack        a teljes compose stack buildje, végponttól végpontig tartó tesztje
+#                és a helyreállítási gyakorlat (mentés → adatvesztés → visszaállítás)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# PR-en az új push leállítja az előző, elavult futást; a main minden commitja végigfut
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# explicit bash: -eo pipefail, így a "make ... | tee" hibája sem vész el
+defaults:
+  run:
+    shell: bash
+
+env:
+  # a uv.lock-nak naprakésznek kell lennie; ha a pyproject.toml-ok eltérnek tőle, a CI elbukik
+  UV_LOCKED: "1"
+  UV_PYTHON_DOWNLOADS: automatic
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint és típusellenőrzés
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+          enable-cache: true
+      - run: make sync
+      - run: make lint
+      - run: make typecheck
+      - name: make check-observability
+        run: make check-observability
+
+  unit:
+    name: Unit tesztek (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12: backend, frontend és migrate image; 3.13: CLIP (distroless Debian 13) image
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: make sync
+      - name: make test
+        run: >-
+          make test PYTEST_ARGS="--junitxml=reports/unit.xml
+          --cov=pixie_api --cov=pixie_web --cov=pixie_clip --cov=pixie_db
+          --cov-report=xml:reports/coverage-unit.xml --cov-report=term"
+      - name: Lefedettségi összesítő
+        if: always()
+        run: |
+          {
+            echo "### Unit tesztek lefedettsége (Python ${{ matrix.python }})"
+            uv run --all-packages coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: unit-reports-py${{ matrix.python }}
+          path: reports/
+          retention-days: 30
+
+  integration:
+    name: Integrációs tesztek (PostgreSQL + pgvector)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+          enable-cache: true
+      - run: make sync
+      - name: make test-integration
+        run: >-
+          make test-integration PYTEST_ARGS="--junitxml=reports/integration.xml
+          --cov=pixie_api --cov-report=xml:reports/coverage-integration.xml --cov-report=term"
+      - name: Lefedettségi összesítő
+        if: always()
+        run: |
+          {
+            echo "### Integrációs tesztek lefedettsége (backend)"
+            uv run --all-packages coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Adatbázis naplója hiba esetén
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs
+      - run: make clean-test-db
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: integration-reports
+          path: reports/
+          retention-days: 30
+
+  stack:
+    name: Teljes stack (build + végponttól végpontig)
+    # a drága image-buildet csak akkor futtatjuk, ha a gyors ellenőrzések rendben vannak
+    needs: [lint, unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+          enable-cache: true
+      - run: make sync
+      # a titkokat a CI is a make secrets céllal, futásonként újonnan generálja
+      - name: make up
+        run: make up
+      - name: Image-méretek
+        run: |
+          {
+            echo "### Image-méretek"
+            echo '```'
+            make -s image-sizes
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: make test-stack
+        run: make test-stack PYTEST_ARGS="--junitxml=reports/stack.xml"
+      - name: Terhelés és SLI-pillanatkép
+        run: |
+          make loadgen DURATION=60 USERS=4 | tee reports/loadgen.txt
+          {
+            echo "### SLI-k 60 s terhelés után"
+            echo '```'
+            docker compose exec -T prometheus promtool query instant http://127.0.0.1:9090 \
+              'round(pixie:slo_error_ratio:rate5m, 0.0001)'
+            docker compose exec -T prometheus promtool query instant http://127.0.0.1:9090 \
+              'round(histogram_quantile(0.95, sum by (le) (rate(pixie_http_request_duration_seconds_bucket{service="frontend",route!~"/healthz|/static/.*"}[5m]))), 0.001)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Helyreállítási gyakorlat
+        run: |
+          mkdir -p reports
+          make recovery-drill 2>&1 | tee reports/recovery-drill.txt
+          {
+            echo "### Helyreállítási gyakorlat"
+            echo '```'
+            grep -E "EREDMÉNY|egyezik|login" reports/recovery-drill.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Konténernaplók
+        if: always()
+        run: |
+          mkdir -p reports
+          docker compose ps -a
+          docker compose logs --no-color > reports/compose.log
+      - name: Stack leállítása
+        if: always()
+        run: docker compose down -v
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stack-reports
+          path: reports/
+          retention-days: 30

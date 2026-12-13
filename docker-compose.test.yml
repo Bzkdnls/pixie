@@ -1,0 +1,20 @@
+# Eldobható integrációs adatbázis: ugyanaz a pgvector image és init, mint élesben.
+# Indítás: make test-db  (a tesztek a 127.0.0.1:55432 porton érik el)
+name: pixie-test
+services:
+  db:
+    build: ./src/database
+    environment:
+      POSTGRES_DB: pixie
+      POSTGRES_USER: pixie_owner
+      POSTGRES_PASSWORD: test
+    secrets: [db_app_password]
+    ports: ["127.0.0.1:55432:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pixie_owner -d pixie"]
+      interval: 2s
+      retries: 30
+
+secrets:
+  db_app_password: {file: ./tests/fixtures/test_db_app_password}

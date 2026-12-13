@@ -1,0 +1,9 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import sentinel %}
+{%- for post in page.items %}
+<a class="tile" href="{{ url_for('posts.view', post_id=post.id) }}" aria-label="{{ post.author.username }} posztja, {{ post.like_count }} kedvelés, {{ post.comment_count }} hozzászólás">
+  <img src="{{ url_for('posts.media', image_id=post.images[0].id, size='thumb') }}" alt="" loading="lazy" decoding="async">
+  {%- if post.images|length > 1 %}<span class="tile-multi">{{ icon('images') }}</span>{% endif %}
+  <span class="tile-overlay"><span>{{ icon('heart-fill') }} {{ post.like_count|count }}</span><span>{{ icon('bubble') }} {{ post.comment_count|count }}</span></span>
+</a>
+{%- endfor %}
+{{ sentinel(more_url, page.next_cursor, 'grid-sentinel') }}

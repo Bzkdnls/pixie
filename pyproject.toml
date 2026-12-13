@@ -1,0 +1,56 @@
+[project]
+name = "pixie"
+version = "0.2.0"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = ["src/database", "src/backend", "src/frontend", "src/clip"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "pytest-cov", "respx", "ruff", "pyright"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src/database/src", "src/backend/src", "src/frontend/src", "src/clip/src", "tests"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["D1", "COM812", "ISC001", "CPY"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "ANN401", "INP001", "EM101", "EM102", "TRY003", "S105", "S106"]
+"scripts/**" = ["INP001", "T201", "S311", "C901", "TC003", "S101", "PLR2004"]
+"**/migrations/versions/**" = ["INP001", "N999"]
+"**/migrations/env.py" = ["INP001"]
+# Az SQL csak konstans töredékekből épül (oszloplisták, feltételek); a felhasználói érték
+# mindig kötött paraméter (:name).
+"src/backend/src/pixie_api/repositories/**" = ["S608"]
+# FastAPI: a függőségek paraméterként érkeznek; az ApiError üzenete maga a válasz.
+"src/backend/src/pixie_api/routers/**" = ["EM101", "EM102", "TRY003", "PLR0913", "PLR0917"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+include = ["src", "tests", "scripts"]
+exclude = ["**/.venv", "**/__pycache__"]
+extraPaths = ["src/database/src", "src/backend/src", "src/frontend/src", "src/clip/src"]
+stubPath = "typings"
+reportMissingTypeStubs = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+reportImplicitOverride = "error"
+reportShadowedImports = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: Docker szükséges"]
+addopts = "-ra --strict-markers --strict-config -m 'not integration'"
+pythonpath = ["src/database/src", "src/backend/src", "src/frontend/src", "src/clip/src"]

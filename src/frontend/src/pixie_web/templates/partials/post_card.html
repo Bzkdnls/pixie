@@ -1,0 +1,19 @@
+{% from "partials/icons.html" import icon %}
+<article class="post-card" id="post-{{ post.id }}">
+  {% include "partials/post_head.html" %}
+  {% include "partials/carousel.html" %}
+  <div class="post-actions">
+    {% include "partials/like_button.html" %}
+    <a class="act" href="{{ url_for('posts.view', post_id=post.id) }}" aria-label="Hozzászólás">{{ icon('bubble') }}</a>
+    <a class="act" href="{{ url_for('messages.thread', username=post.author.username) }}" aria-label="Üzenet a szerzőnek" {% if post.viewer.is_author %}hidden{% endif %}>{{ icon('send') }}</a>
+    <span class="spacer"></span>
+    {% include "partials/save_button.html" %}
+  </div>
+  {% include "partials/like_count.html" %}
+  {%- if post.caption %}
+  <p class="caption"><a class="uname" href="{{ url_for('users.profile', username=post.author.username) }}">{{ post.author.username }}</a> {{ post.caption|rich }}</p>
+  {%- endif %}
+  {% include "partials/comment_count.html" %}
+  <ul class="recent-comments" id="recent-{{ post.id }}"></ul>
+  {% with target = 'recent-' ~ post.id %}{% include "partials/comment_form.html" %}{% endwith %}
+</article>

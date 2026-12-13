@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import csrf %}{% block title %}Regisztráció{% endblock %}{% block body_class %}auth-body{% endblock %}{% block content %}
+<div class="auth">
+  <div class="auth-card{{ ' shake' if shake }}">
+    <div class="auth-brand"><span class="brand-mark large">{{ icon('logo') }}</span><span class="brand-text">Pixie</span></div>
+    <p class="muted center">Regisztrálj, hogy lásd a barátaid fotóit.</p>
+    <form method="post" class="stack" action="{{ url_for('auth.register') }}" hx-post="{{ url_for('auth.register') }}" hx-swap="none" hx-disabled-elt="find button">
+      {{ csrf() }}
+      <input name="username" value="{{ username or '' }}" placeholder="Felhasználónév" autocomplete="username" aria-label="Felhasználónév"
+             pattern="[A-Za-z0-9_][A-Za-z0-9._]{1,28}[A-Za-z0-9_]" title="3-30 karakter: betű, szám, '_' vagy '.' (ponttal nem kezdődhet és nem végződhet)" required autofocus>
+      <input type="email" name="email" value="{{ email or '' }}" placeholder="E-mail-cím (nem kötelező)" autocomplete="email" aria-label="E-mail-cím">
+      <input type="password" name="password" placeholder="Jelszó (legalább 10 karakter)" autocomplete="new-password" aria-label="Jelszó" minlength="10" required>
+      <button class="btn primary block" type="submit">Regisztráció</button>
+    </form>
+  </div>
+  <div class="auth-card alt">Van már fiókod? <a href="{{ url_for('auth.login') }}">Belépés</a></div>
+</div>
+{% endblock %}

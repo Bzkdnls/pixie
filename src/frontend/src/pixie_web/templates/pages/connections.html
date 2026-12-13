@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}{% block title %}{{ 'Követők' if kind == 'followers' else 'Követettek' }} · {{ profile.username }}{% endblock %}{% block content %}
+<section class="narrow">
+  <a class="back" href="{{ url_for('users.profile', username=profile.username) }}">{{ icon('arrow-left') }} {{ profile.username }}</a>
+  <nav class="tabs">
+    <a class="{{ 'is-current' if kind == 'followers' }}" href="{{ url_for('users.connections', username=profile.username, kind='followers') }}">{{ profile.follower_count|count }} követő</a>
+    <a class="{{ 'is-current' if kind == 'following' }}" href="{{ url_for('users.connections', username=profile.username, kind='following') }}">{{ profile.following_count|count }} követett</a>
+  </nav>
+  <ul class="user-list card">
+  {%- for u in people %}
+    <li>
+      <a href="{{ url_for('users.profile', username=u.username) }}" class="user-row">{{ avatar(u, 'm') }}
+        <span class="user-row-text"><strong>{{ u.username }}</strong><span class="muted">{{ u.display_name }}</span></span></a>
+      {%- if not u.is_self %}{% with profile = u, variant = 'list' %}{% include "partials/follow_button.html" %}{% endwith %}{% endif %}
+    </li>
+  {%- else %}
+    <li class="empty muted">{{ 'Még nincs követője.' if kind == 'followers' else 'Még nem követ senkit.' }}</li>
+  {%- endfor %}
+  </ul>
+</section>
+{% endblock %}

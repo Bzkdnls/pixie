@@ -1,0 +1,7 @@
+{% for comment in page.items %}{% include "partials/comment.html" %}{% endfor %}
+{%- if page.next_cursor %}
+<li class="more-row" id="more-comments">
+  <button type="button" class="link" hx-get="{{ url_for('posts.more_comments', post_id=post_id) }}?cursor={{ page.next_cursor|urlencode }}"
+          hx-target="#more-comments" hx-swap="outerHTML" hx-boost="false">További hozzászólások</button>
+</li>
+{%- endif %}

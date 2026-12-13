@@ -1,0 +1,159 @@
+# 1. futás (a javítások ELŐTT): a backend-kiesés hibáinak egy része még 303-ként jelent meg, és a
+# PixieClipUnavailable 5 perces ablakkal nem sült el. Lásd docs/observability.md.
+
+Kísérlet indul: 2026-12-13T20:10:50Z, teljes hossz 840s
+
+=================== 1. alapállapot (240s terhelés) (20:14:50Z) ===================
+--- frontend kérések/s állapotkód szerint (5m)
+{status="200"} => 17.36 @[1797192891.677]
+{status="302"} => 0.01 @[1797192891.677]
+{status="404"} => 0 @[1797192891.677]
+{status="303"} => 0.43 @[1797192891.677]
+--- frontend p95 késleltetés (5m, s)
+{} => 0.07 @[1797192891.902]
+--- SLO hibaarány (5m)
+{slo="freshness"} => 0 @[1797192892.067]
+{slo="latency"} => 0 @[1797192892.067]
+--- burn rate (5m / 1h)
+{slo="freshness"} => 0 @[1797192892.222]
+{slo="latency"} => 0 @[1797192892.222]
+{slo="freshness"} => 0 @[1797192892.39]
+{slo="latency"} => 0 @[1797192892.39]
+--- CLIP-hívások kimenetel szerint (utolsó 5 perc)
+{outcome="ok"} => 783 @[1797192892.521]
+--- beágyazásra váró képek / beágyazási késés p95 (10m, s)
+{} => 0 @[1797192892.647]
+{} => 1 @[1797192892.778]
+--- riasztások
+
+
+=================== 2. CLIP leállítva (180s) (20:17:53Z) ===================
+--- frontend kérések/s állapotkód szerint (5m)
+{status="200"} => 20.39 @[1797193073.729]
+{status="302"} => 0 @[1797193073.729]
+{status="404"} => 0 @[1797193073.729]
+{status="303"} => 0.53 @[1797193073.729]
+--- frontend p95 késleltetés (5m, s)
+{} => 0.073 @[1797193073.943]
+--- SLO hibaarány (5m)
+{slo="freshness"} => 0 @[1797193074.093]
+{slo="latency"} => 0 @[1797193074.093]
+--- burn rate (5m / 1h)
+{slo="freshness"} => 0 @[1797193074.242]
+{slo="latency"} => 0 @[1797193074.242]
+{slo="freshness"} => 0 @[1797193074.471]
+{slo="latency"} => 0 @[1797193074.471]
+--- CLIP-hívások kimenetel szerint (utolsó 5 perc)
+{outcome="ok"} => 369 @[1797193074.645]
+{outcome="unavailable"} => 491 @[1797193074.645]
+--- beágyazásra váró képek / beágyazási késés p95 (10m, s)
+{} => 72 @[1797193074.796]
+{} => 1 @[1797193074.943]
+--- riasztások
+ALERTS{alertname="PixieEmbeddingBacklog", alertstate="pending", instance="backend:9100", job="backend", severity="warning"} => 1 @[1797193075.129]
+
+=================== 3. CLIP újraindítva (+90s) (20:19:25Z) ===================
+--- frontend kérések/s állapotkód szerint (5m)
+{status="200"} => 20.32 @[1797193166.059]
+{status="302"} => 0 @[1797193166.059]
+{status="404"} => 0 @[1797193166.059]
+{status="303"} => 0.56 @[1797193166.059]
+--- frontend p95 késleltetés (5m, s)
+{} => 0.076 @[1797193166.236]
+--- SLO hibaarány (5m)
+{slo="freshness"} => 0.75 @[1797193166.438]
+{slo="latency"} => 0 @[1797193166.438]
+--- burn rate (5m / 1h)
+{slo="freshness"} => 0 @[1797193166.583]
+{slo="latency"} => 0 @[1797193166.583]
+{slo="freshness"} => 0 @[1797193166.735]
+{slo="latency"} => 0 @[1797193166.735]
+--- CLIP-hívások kimenetel szerint (utolsó 5 perc)
+{outcome="ok"} => 384 @[1797193166.865]
+{outcome="unavailable"} => 521 @[1797193166.865]
+--- beágyazásra váró képek / beágyazási késés p95 (10m, s)
+{} => 0 @[1797193166.988]
+{} => 270.2 @[1797193167.113]
+--- riasztások
+
+
+=================== 4. backend leállítva (180s) (20:22:28Z) ===================
+--- frontend kérések/s állapotkód szerint (5m)
+{status="200"} => 8.28 @[1797193348.789]
+{status="302"} => 0 @[1797193348.789]
+{status="404"} => 0 @[1797193348.789]
+{status="303"} => 8.75 @[1797193348.789]
+{status="503"} => 4.03 @[1797193348.789]
+--- frontend p95 késleltetés (5m, s)
+{} => 0.065 @[1797193348.949]
+--- SLO hibaarány (5m)
+{slo="freshness"} => 0.9375 @[1797193349.091]
+{slo="latency"} => 0.0002 @[1797193349.091]
+{slo="availability"} => 0.1724 @[1797193349.091]
+--- burn rate (5m / 1h)
+{slo="freshness"} => 93.75 @[1797193349.219]
+{slo="latency"} => 0 @[1797193349.219]
+{slo="availability"} => 34.48 @[1797193349.219]
+{slo="freshness"} => 43.75 @[1797193349.343]
+{slo="latency"} => 0 @[1797193349.343]
+{slo="availability"} => 14.67 @[1797193349.343]
+--- CLIP-hívások kimenetel szerint (utolsó 5 perc)
+{outcome="ok"} => 331 @[1797193349.475]
+{outcome="unavailable"} => 77 @[1797193349.475]
+--- beágyazásra váró képek / beágyazási késés p95 (10m, s)
+
+{} => 277.5 @[1797193349.755]
+--- riasztások
+ALERTS{alertname="PixieSLOBurnRateMedium", alertstate="pending", severity="critical", slo="freshness"} => 1 @[1797193349.896]
+ALERTS{alertname="PixieSLOBurnRateSlow", alertstate="pending", severity="warning", slo="freshness"} => 1 @[1797193349.896]
+ALERTS{alertname="PixieSLOBurnRateSlow", alertstate="pending", severity="warning", slo="availability"} => 1 @[1797193349.896]
+ALERTS{alertname="PixieTargetDown", alertstate="firing", instance="backend:9100", job="backend", severity="critical"} => 1 @[1797193349.896]
+ALERTS{alertname="PixieSLOBurnRateMedium", alertstate="pending", severity="critical", slo="availability"} => 1 @[1797193349.896]
+ALERTS{alertname="PixieSLOBurnRateFast", alertstate="firing", severity="critical", slo="freshness"} => 1 @[1797193349.896]
+
+=================== 5. backend újraindítva (+150s) (20:25:01Z) ===================
+--- frontend kérések/s állapotkód szerint (5m)
+{status="200"} => 9.88 @[1797193502.21]
+{status="302"} => 0 @[1797193502.21]
+{status="404"} => 0 @[1797193502.21]
+{status="303"} => 7.15 @[1797193502.21]
+{status="503"} => 3.25 @[1797193502.21]
+--- frontend p95 késleltetés (5m, s)
+{} => 0.066 @[1797193502.372]
+--- SLO hibaarány (5m)
+{slo="freshness"} => 0 @[1797193502.522]
+{slo="latency"} => 0 @[1797193502.522]
+{slo="availability"} => 0.1901 @[1797193502.522]
+--- burn rate (5m / 1h)
+{slo="freshness"} => 0 @[1797193502.669]
+{slo="latency"} => 0 @[1797193502.669]
+{slo="availability"} => 38.02 @[1797193502.669]
+{slo="freshness"} => 42.51 @[1797193502.811]
+{slo="latency"} => 0 @[1797193502.811]
+{slo="availability"} => 14.37 @[1797193502.811]
+--- CLIP-hívások kimenetel szerint (utolsó 5 perc)
+{outcome="ok"} => 362 @[1797193502.961]
+--- beágyazásra váró képek / beágyazási késés p95 (10m, s)
+{} => 0 @[1797193503.095]
+{} => 285.1 @[1797193503.22]
+--- riasztások
+ALERTS{alertname="PixieSLOBurnRateSlow", alertstate="pending", severity="warning", slo="freshness"} => 1 @[1797193503.355]
+ALERTS{alertname="PixieSLOBurnRateSlow", alertstate="pending", severity="warning", slo="availability"} => 1 @[1797193503.355]
+ALERTS{alertname="PixieSLOBurnRateMedium", alertstate="pending", severity="critical", slo="availability"} => 1 @[1797193503.355]
+ALERTS{alertname="PixieSLOBurnRateFast", alertstate="firing", severity="critical", slo="availability"} => 1 @[1797193503.355]
+ALERTS{alertname="PixieSLOBurnRateMedium", alertstate="firing", severity="critical", slo="freshness"} => 1 @[1797193503.355]
+
+=================== terhelésgenerátor összesítő ===================
+összes kérés: 17559
+  200: 13347
+  302: 4
+  303: 2970
+  503: 1238
+  action:feed: 4229
+  action:like: 1414
+  action:post: 3601
+  action:register: 4
+  action:search_ai: 2190
+  action:search_tag: 1453
+  action:tag_page: 4229
+  action:upload: 439

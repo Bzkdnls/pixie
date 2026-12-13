@@ -1,0 +1,38 @@
+# make recovery-drill kimenete (2026-12-13, a Docker build- és compose-állapotsorok nélkül)
+
+[20:30:36] == 1. gyakorlati stack indítása (pixie-drill, port 18080)
+[20:31:24] == 2. adatok betöltése az API-n keresztül (és a CLIP-beágyazások megvárása)
+{"seeded_posts": [1, 2, 3, 4]}
+users 3
+follows 2
+posts 4
+post_images 4
+embedded_images 4
+likes 1
+saved_posts 1
+comments 1
+messages 1
+hashtags 1
+images_md5 e0bad26cca6838acdd31adf55ab90f20
+vectors_md5 2aee48c5320a2985b72c32baad6c2101
+alembic 0001
+[20:31:27] == 3. mentés
+mentés kész: backups/drill/pixie-20261213T203127Z.dump ( 52K)
+-rw-r--r--@ 1 danielbozik  staff  50019 Dec 13 21:31 backups/drill/pixie-20261213T203127Z.dump
+-rw-r--r--@ 1 danielbozik  staff     94 Dec 13 21:31 backups/drill/pixie-20261213T203127Z.dump.sha256
+[20:31:27] == 4. katasztrófa: a stack leállítása és az adatbázis kötetének törlése
+a pixie-drill_pgdata kötet törölve
+[20:31:32] == 5. helyreállítás: üres stack indítása, majd visszaállítás a mentésből
+üres adatbázis: 0 felhasználó
+pixie-20261213T203127Z.dump: OK
+adatbázis indítása / ellenőrzése
+az írók leállítása (backend, frontend)
+visszaállítás: backups/drill/pixie-20261213T203127Z.dump
+alkalmazás indítása
+users=3 posts=4 images=4
+visszaállítás kész
+[20:32:41] == 6. ellenőrzés: az adatbázis ujjlenyomata egyezik-e
+egyezik (13 ellenőrzött érték)
+[20:32:41] == 7. funkcionális ellenőrzés: belépés, hírfolyam, kép, AI-keresés, üzenetek
+{"login": "ok", "feed_posts": 4, "image_sha256": "796959689eb08778", "image_center_rgb": [220, 30, 30], "ai_top_hit": "post 1 (red)", "messages": 1}
+[20:32:42] == EREDMÉNY: sikeres helyreállítás, a helyreállítás ideje (üres stacktől): 69 s

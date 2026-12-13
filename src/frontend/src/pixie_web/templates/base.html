@@ -1,0 +1,64 @@
+{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar, csrf %}<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": true, "error": true}, {"code": "...", "swap": false}]}'>
+  <title>{% block title %}Pixie{% endblock %} · Pixie</title>
+  <script nonce="{{ nonce }}">document.documentElement.classList.add("js");</script>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}" nonce="{{ nonce }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/motion.js') }}" nonce="{{ nonce }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}" nonce="{{ nonce }}"></script>
+</head>
+{%- set ep = request.endpoint or '' %}
+<body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}' hx-boost="true">
+{% if logged_in %}
+  <aside class="sidebar" aria-label="Fő navigáció">
+    <a class="brand" href="{{ url_for('feed.home') }}" aria-label="Pixie – kezdőlap">
+      <span class="brand-mark">{{ icon('logo') }}</span><span class="brand-text">Pixie</span>
+    </a>
+    <nav class="side-nav">
+      <a href="{{ url_for('feed.home') }}" class="{{ 'is-current' if ep == 'feed.home' }}">{{ icon('home-fill' if ep == 'feed.home' else 'home') }}<span>Kezdőlap</span></a>
+      <a href="{{ url_for('search.search') }}" class="{{ 'is-current' if ep in ('search.search', 'search.tag') }}">{{ icon('search') }}<span>Keresés</span></a>
+      <a href="{{ url_for('messages.inbox') }}" class="{{ 'is-current' if ep.startswith('messages.') }}">
+        <span class="ico-wrap">{{ icon('send') }}<span class="badge-slot" hx-get="{{ url_for('messages.unread') }}" hx-trigger="load, every 30s" hx-swap="innerHTML" hx-boost="false"></span></span><span>Üzenetek</span></a>
+      <a href="{{ url_for('posts.create') }}" class="{{ 'is-current' if ep == 'posts.create' }}">{{ icon('create') }}<span>Létrehozás</span></a>
+      <a href="{{ url_for('users.saved') }}" class="{{ 'is-current' if ep == 'users.saved' }}">{{ icon('bookmark-fill' if ep == 'users.saved' else 'bookmark') }}<span>Mentett</span></a>
+      <a href="{{ url_for('users.profile', username=me) }}" class="{{ 'is-current' if request.view_args and request.view_args.get('username') == me and ep.startswith('users.') }}">{{ icon('user') }}<span>Profil</span></a>
+    </nav>
+    <div class="side-foot">
+      <a href="{{ url_for('users.settings') }}" class="{{ 'is-current' if ep == 'users.settings' }}">{{ icon('settings') }}<span>Beállítások</span></a>
+      <form method="post" action="{{ url_for('auth.logout') }}" hx-boost="false">{{ csrf() }}
+        <button type="submit">{{ icon('logout') }}<span>Kilépés</span></button></form>
+    </div>
+  </aside>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('feed.home') }}"><span class="brand-mark">{{ icon('logo') }}</span><span class="brand-text">Pixie</span></a>
+    <a class="topbar-action" href="{{ url_for('users.settings') }}" aria-label="Beállítások">{{ icon('settings') }}</a>
+  </header>
+{% endif %}
+  <main class="main {% block main_class %}{% endblock %}" id="main">{% block content %}{% endblock %}</main>
+{% if logged_in %}
+  <nav class="tabbar" aria-label="Navigáció">
+    <a href="{{ url_for('feed.home') }}" aria-label="Kezdőlap" class="{{ 'is-current' if ep == 'feed.home' }}">{{ icon('home-fill' if ep == 'feed.home' else 'home') }}</a>
+    <a href="{{ url_for('search.search') }}" aria-label="Keresés" class="{{ 'is-current' if ep.startswith('search.') }}">{{ icon('search') }}</a>
+    <a href="{{ url_for('posts.create') }}" aria-label="Létrehozás" class="{{ 'is-current' if ep == 'posts.create' }}">{{ icon('create') }}</a>
+    <a href="{{ url_for('messages.inbox') }}" aria-label="Üzenetek" class="{{ 'is-current' if ep.startswith('messages.') }}"><span class="ico-wrap">{{ icon('send') }}<span class="badge-slot" hx-get="{{ url_for('messages.unread') }}" hx-trigger="load, every 30s" hx-swap="innerHTML" hx-boost="false"></span></span></a>
+    <a href="{{ url_for('users.profile', username=me) }}" aria-label="Profil">{{ icon('user') }}</a>
+  </nav>
+{% endif %}
+  <div id="sheet-root"></div>
+  <div id="alerts" class="alerts" aria-live="assertive">
+    {%- for alert in (flash_alerts() if flash_alerts is defined else []) + (alerts or []) %}{% include "partials/alert.html" %}{% endfor -%}
+  </div>
+  <template id="alert-template">{% with alert = {'kind': 'error', 'title': '', 'message': ''} %}{% include "partials/alert.html" %}{% endwith %}</template>
+</body>
+</html>

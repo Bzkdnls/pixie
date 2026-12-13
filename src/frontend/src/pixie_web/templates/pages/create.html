@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import csrf %}{% block title %}Új poszt{% endblock %}{% block content %}
+<section class="narrow">
+  <h1 class="page-title">Új poszt létrehozása</h1>
+  <form class="card create-form{{ ' shake' if shake }}" method="post" enctype="multipart/form-data" action="{{ url_for('posts.create') }}" hx-boost="false" data-create-form>
+    {{ csrf() }}
+    <label class="dropzone" data-dropzone>
+      <span class="dz-icon">{{ icon('images') }}</span>
+      <strong>Húzd ide a képeket</strong>
+      <span class="muted">vagy kattints a tallózáshoz · legfeljebb 10 kép · JPEG, PNG, WebP · képenként 8 MB</span>
+      <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required data-file-input>
+    </label>
+    <ol class="previews" data-previews aria-live="polite"></ol>
+    <p class="muted small" data-preview-hint hidden>Az első kép lesz a borítókép. A sorrend a kiválasztás sorrendje; a × gombbal törölhetsz.</p>
+    <label for="caption" class="field-label">Leírás</label>
+    <textarea id="caption" name="caption" rows="4" maxlength="2200" placeholder="Írj egy leírást… #hashtagek és @említések is használhatók" data-counter-for="caption-count">{{ caption or '' }}</textarea>
+    <div class="row between"><span class="muted small">A képekből a feltöltés után AI-beágyazás készül (CLIP), így szöveggel is megtalálhatók.</span><span class="muted small" id="caption-count">0/2200</span></div>
+    <div class="row end"><button class="btn primary" type="submit" data-submit>{{ icon('upload') }} Megosztás</button></div>
+  </form>
+</section>
+{% endblock %}

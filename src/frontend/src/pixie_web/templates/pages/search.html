@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% block title %}Keresés{% endblock %}{% block content %}
+<section class="narrow wide-ish">
+  <h1 class="page-title">Keresés</h1>
+  <form class="search-form" action="{{ url_for('search.search') }}" method="get" role="search"
+        hx-get="{{ url_for('search.search') }}" hx-target="#search-results" hx-swap="innerHTML" hx-push-url="true"
+        hx-trigger="input changed delay:450ms from:find input[name=q], change from:find input[name=type], submit"
+        hx-indicator="#search-results" hx-sync="this:replace">
+    <div class="search-input">{{ icon('search') }}
+      <input type="search" name="q" value="{{ q }}" maxlength="200" autocomplete="off" autofocus aria-label="Keresőkifejezés"
+             placeholder="{{ {'hashtag': 'Hashtag keresése, pl. #naplemente', 'user': 'Felhasználó keresése', 'image': 'Írd le a képet, pl. „dog playing on the beach”'}[kind] }}" data-search-input>
+    </div>
+    <fieldset class="segmented" aria-label="Keresés típusa">
+      <label><input type="radio" name="type" value="hashtag" {{ 'checked' if kind == 'hashtag' }}><span>{{ icon('hash') }} Hashtag</span></label>
+      <label><input type="radio" name="type" value="user" {{ 'checked' if kind == 'user' }}><span>{{ icon('user') }} Felhasználó</span></label>
+      <label><input type="radio" name="type" value="image" {{ 'checked' if kind == 'image' }}><span>{{ icon('sparkles') }} AI képkeresés</span></label>
+    </fieldset>
+  </form>
+  <div id="search-results" class="search-results" aria-live="polite">{% include "partials/search_results.html" %}</div>
+</section>
+{% endblock %}

@@ -1,0 +1,3 @@
+<button type="button" class="likes-line" id="likes-{{ post.id }}" {% if oob %}hx-swap-oob="true" {% endif %}{% if post.like_count %}hx-get="{{ url_for('posts.likers', post_id=post.id) }}" hx-target="#sheet-root" hx-boost="false"{% else %}disabled{% endif %}>
+  {%- if post.like_count -%}<strong>{{ post.like_count|count }}</strong> kedvelés{%- else -%}Legyél az első, akinek tetszik{%- endif -%}
+</button>

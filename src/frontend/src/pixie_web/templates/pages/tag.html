@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% block title %}#{{ page.tag }}{% endblock %}{% block content %}
+<section class="profile">
+  <header class="tag-head">
+    <span class="tag-badge">{{ icon('hash') }}</span>
+    <div><h1>#{{ page.tag }}</h1><p class="muted"><strong>{{ page.post_count|count }}</strong> bejegyzés</p></div>
+  </header>
+  {%- if page.items %}
+  <div class="grid">{% include "partials/grid_items.html" %}</div>
+  {%- else %}
+  <div class="empty-state small"><span class="empty-icon">{{ icon('hash') }}</span><h2>Nincs ilyen hashtag</h2></div>
+  {%- endif %}
+</section>
+{% endblock %}

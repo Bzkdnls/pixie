@@ -1,0 +1,10 @@
+{% from "partials/macros.html" import avatar %}
+<ul class="suggestions">
+{%- for u in suggestions %}
+  <li>
+    <a href="{{ url_for('users.profile', username=u.username) }}" class="user-row">{{ avatar(u, 'm') }}
+      <span class="user-row-text"><strong>{{ u.username }}</strong><span class="muted">{{ u.display_name or (u.follower_count|count ~ ' követő') }}</span></span></a>
+    {% with profile = u, variant = 'list' %}{% include "partials/follow_button.html" %}{% endwith %}
+  </li>
+{%- endfor %}
+</ul>

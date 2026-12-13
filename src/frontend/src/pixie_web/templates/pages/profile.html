@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% from "partials/macros.html" import avatar %}{% block title %}{{ profile.display_name or profile.username }} (@{{ profile.username }}){% endblock %}{% block content %}
+<section class="profile">
+  <header class="profile-head">
+    <div class="profile-avatar">{{ avatar(profile, 'xl') }}</div>
+    <div class="profile-info">
+      <div class="profile-title">
+        <h1>{{ profile.username }}</h1>
+        <div class="profile-actions">
+        {%- if profile.viewer.is_self %}
+          <a class="btn secondary" href="{{ url_for('users.settings') }}">Profil szerkesztése</a>
+        {%- else %}
+          {% with variant = 'profile' %}{% include "partials/follow_button.html" %}{% endwith %}
+          <a class="btn secondary" href="{{ url_for('messages.thread', username=profile.username) }}">Üzenet</a>
+        {%- endif %}
+        </div>
+      </div>
+      <div class="stats">
+        <span class="stat"><strong>{{ profile.post_count|count }}</strong> bejegyzés</span>
+        <a class="stat" id="stat-followers" href="{{ url_for('users.connections', username=profile.username, kind='followers') }}"><strong>{{ profile.follower_count|count }}</strong> követő</a>
+        <a class="stat" href="{{ url_for('users.connections', username=profile.username, kind='following') }}"><strong>{{ profile.following_count|count }}</strong> követett</a>
+      </div>
+      {%- if profile.display_name %}<p class="display-name">{{ profile.display_name }}</p>{% endif %}
+      {%- if profile.bio %}<p class="bio">{{ profile.bio|rich }}</p>{% endif %}
+      {%- if profile.viewer.follows_you and not profile.viewer.is_self %}<p class="muted small">Követ téged</p>{% endif %}
+    </div>
+  </header>
+  <nav class="tabs" aria-label="Profil fülek">
+    <a class="is-current" href="{{ url_for('users.profile', username=profile.username) }}">{{ icon('grid') }} Bejegyzések</a>
+    {%- if profile.viewer.is_self %}<a href="{{ url_for('users.saved') }}">{{ icon('bookmark') }} Mentett</a>{% endif %}
+  </nav>
+  {%- if page.items %}
+  <div class="grid">{% with more_url = url_for('users.grid', username=profile.username) %}{% include "partials/grid_items.html" %}{% endwith %}</div>
+  {%- else %}
+  <div class="empty-state small">
+    <span class="empty-icon">{{ icon('photo') }}</span>
+    {%- if profile.viewer.is_self %}<h2>Oszd meg az első képedet</h2><p class="muted">A posztjaid itt jelennek meg a profilodon.</p><a class="btn primary" href="{{ url_for('posts.create') }}">Új poszt</a>
+    {%- else %}<h2>Még nincs bejegyzés</h2>{% endif %}
+  </div>
+  {%- endif %}
+</section>
+{% endblock %}

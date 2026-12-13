@@ -1,0 +1,3 @@
+{% from "partials/macros.html" import sentinel %}
+{% for post in page.items %}{% with lazy = not loop.first %}{% include "partials/post_card.html" %}{% endwith %}{% endfor %}
+{{ sentinel(url_for('feed.more'), page.next_cursor) }}

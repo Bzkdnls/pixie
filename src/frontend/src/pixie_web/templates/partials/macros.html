@@ -1,0 +1,33 @@
+{% from "partials/icons.html" import icon %}
+
+{#- Profilkép, vagy a felhasználónév kezdőbetűje színátmenetes körben -#}
+{% macro avatar(u, size='m') -%}
+{%- if u.avatar_version -%}
+<img class="avatar {{ size }}" src="{{ url_for('posts.avatar', username=u.username, v=u.avatar_version) }}" alt="" loading="lazy" decoding="async">
+{%- else -%}
+<span class="avatar {{ size }} initial" aria-hidden="true">{{ u.username[:1]|upper }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{#- Felhasználó sor (lista elem) -#}
+{% macro user_row(u, href=None, sub=None) -%}
+<a class="user-row" href="{{ href or url_for('users.profile', username=u.username) }}">
+  {{ avatar(u, 'm') }}
+  <span class="user-row-text">
+    <strong>{{ u.username }}</strong>
+    <span class="muted">{{ sub if sub is not none else (u.display_name or '') }}</span>
+  </span>
+</a>
+{%- endmacro %}
+
+{#- Végtelen görgetés: a sentinel megjelenésekor tölti a következő oldalt -#}
+{% macro sentinel(url, cursor, cls='') -%}
+{%- if cursor -%}
+<div class="sentinel {{ cls }}" hx-get="{{ url }}{{ '&' if '?' in url else '?' }}cursor={{ cursor|urlencode }}" hx-trigger="revealed" hx-swap="outerHTML" hx-boost="false">
+  <span class="spinner" aria-label="Betöltés"></span>
+</div>
+{%- endif -%}
+{%- endmacro %}
+
+{#- CSRF token rejtett mezőként (nem-htmx űrlapokhoz) -#}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}

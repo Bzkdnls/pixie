@@ -1,0 +1,4 @@
+<form class="add-comment" hx-post="{{ url_for('posts.add_comment', post_id=post.id) }}" hx-target="#{{ target }}" hx-swap="beforeend" hx-boost="false" data-reset-on-success>
+  <input name="body" maxlength="1000" placeholder="Hozzászólás írása…" aria-label="Hozzászólás írása" autocomplete="off" required>
+  <button class="link strong" type="submit">Közzététel</button>
+</form>

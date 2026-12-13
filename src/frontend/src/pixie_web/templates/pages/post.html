@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% from "partials/icons.html" import icon %}{% block title %}{{ post.author.username }} posztja{% endblock %}{% block content %}
+<article class="post-detail" id="post-{{ post.id }}">
+  <div class="post-media">{% include "partials/carousel.html" %}</div>
+  <div class="post-side">
+    {% include "partials/post_head.html" %}
+    <div class="post-scroll">
+      {%- if post.caption %}
+      <div class="comment caption-row">
+        <a class="comment-avatar" href="{{ url_for('users.profile', username=post.author.username) }}">{% from "partials/macros.html" import avatar %}{{ avatar(post.author, 's') }}</a>
+        <div class="comment-body"><p><a class="uname" href="{{ url_for('users.profile', username=post.author.username) }}">{{ post.author.username }}</a> {{ post.caption|rich }}</p>
+          <span class="meta"><time datetime="{{ post.created_at.isoformat() }}">{{ post.created_at|ago }}</time></span></div>
+      </div>
+      {%- endif %}
+      <h2 class="visually-hidden">Hozzászólások (<span>{% include "partials/comment_total.html" %}</span>)</h2>
+      <ul class="comment-list" id="comments-{{ post.id }}">
+        {% with page = comments, post_id = post.id %}{% include "partials/comments_page.html" %}{% endwith %}
+      </ul>
+      {%- if not comments.items %}<p class="muted no-comments">Még nincs hozzászólás. Kezdd te a beszélgetést!</p>{% endif %}
+    </div>
+    <div class="post-actions">
+      {% include "partials/like_button.html" %}
+      <label class="act" for="comment-input-{{ post.id }}" aria-label="Hozzászólás">{{ icon('bubble') }}</label>
+      <span class="spacer"></span>
+      {% include "partials/save_button.html" %}
+    </div>
+    {% include "partials/like_count.html" %}
+    <p class="post-date muted"><time datetime="{{ post.created_at.isoformat() }}">{{ post.created_at|full_date }}</time></p>
+    <form class="add-comment boxed" hx-post="{{ url_for('posts.add_comment', post_id=post.id) }}" hx-target="#comments-{{ post.id }}" hx-swap="beforeend" hx-boost="false" data-reset-on-success>
+      <input id="comment-input-{{ post.id }}" name="body" maxlength="1000" placeholder="Hozzászólás írása…" aria-label="Hozzászólás írása" autocomplete="off" required>
+      <button class="link strong" type="submit">Közzététel</button>
+    </form>
+  </div>
+</article>
+{% endblock %}

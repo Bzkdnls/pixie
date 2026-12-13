@@ -228,6 +228,7 @@ projektben futtatja le; a CI minden futásnál végrehajtja. Eljárás és mért
 | [docs/observability.md](docs/observability.md) | Metrikák, SLI/SLO, riasztások, dashboard, kiesési kísérlet eredménye |
 | [docs/recovery.md](docs/recovery.md) | Mentési és visszaállítási eljárás, a kipróbált gyakorlat jegyzőkönyve |
 | [docs/supply-chain.md](docs/supply-chain.md) | Image-ek és címkék, biztonsági vizsgálat és eredménye, SBOM, aláírás, titokkezelés és -rotáció |
+| [docs/evidence/](docs/evidence/) | Bizonyítékok: CI-futás a közzétett digestekkel és független aláírás-ellenőrzéssel, helyreállítási gyakorlat, kiesési kísérlet |
 | [docs/ai-usage.md](docs/ai-usage.md) | Az AI-támogatott munkafolyamat és ellenőrzése |
 
 ## Repository felépítése

@@ -15,6 +15,14 @@ updates:
   - package-ecosystem: docker
     directories: [/src/backend, /src/frontend, /src/clip, /src/database]
     schedule: {interval: weekly}
+    ignore:
+      # A Python futtatókörnyezet verziója tudatos döntés: a uv.lock, a requires-python és a CI
+      # unit-mátrixa (3.12, 3.13) együtt mozog, ezért kézzel, egy PR-ben váltjuk. A Dependabot
+      # automatikus 3.12 → 3.15 javaslata elbukott (Trivy-kapu, stack-teszt), csak zajt okozna.
+      # A javítások (pl. 3.12.x alap-image frissítése) ettől még bekerülnek: a címke nem
+      # változik, a buildkor a `pull: true` és az `apt-get upgrade` hozza őket.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: docker-compose
     directory: /
     schedule: {interval: weekly}

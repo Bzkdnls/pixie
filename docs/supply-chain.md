@@ -116,6 +116,14 @@ A CI a közzététel után maga is lefuttatja ezt az ellenőrzést.
 | CLIP-modell | rögzített Hugging Face revízió + sha256 a Dockerfile-ban | kézi |
 
 A Dependabot PR-jein a teljes CI lefut (tesztek, Trivy-kapu), mielőtt bármi bekerülne.
+A Python-alap-image verzióváltását (pl. 3.12 → 3.15) a Dependabot nem javasolja (`ignore`), mert
+az a `uv.lock`-kal, a `requires-python`-nal és a CI-mátrixszal együtt, kézzel váltandó. Az első
+ilyen automatikus javaslat a CI-ban el is bukott. Az adatbázis főverzió-váltásait (pgvector
+1.x, PostgreSQL 18) a Dependabot javasolja, de az adatkompatibilitás miatt csak külön, a
+helyreállítási gyakorlattal kipróbálva vesszük fel.
+
+Bizonyíték az első teljes futásról, a közzétett digestekkel és a CI-tól független
+aláírás-ellenőrzéssel: [evidence/ci-run-1683ffe.md](evidence/ci-run-1683ffe.md).
 
 ## Titokkezelés
 

@@ -12,7 +12,7 @@ COPY src/backend src/backend
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package pixie-api --no-editable
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 # biztonsági frissítések: az alap-image címkéje ritkábban frissül, mint a Debian-csomagok
 # (a CI Trivy-kapuja a javítható HIGH/CRITICAL sebezhetőségeknél megállítja a kiadást)
 RUN apt-get update && apt-get -y upgrade --no-install-recommends \

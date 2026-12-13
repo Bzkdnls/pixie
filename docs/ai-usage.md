@@ -5,10 +5,6 @@ ellenőriztem a munkáját. Az elv: **az AI javaslatot és vázlatot ad, a dönt
 ellenőrzés az enyém**. Semmi nem került be úgy, hogy ne futott volna le rajta a teljes
 ellenőrzés (lint, típusellenőrzés, tesztek), és a dokumentációs állításokat a kóddal vetettem össze.
 
-> **Kiegészítendő:** az alábbi, a megfigyelhetőségi és üzemeltetési fázisról szóló rész
-> egy konkrét munkamenetet ír le. A korábbi fázisokat (az alkalmazás kódja, a tesztek, a
-> Dockerfile-ok) a szerzőnek kell kiegészítenie a saját tapasztalataival.
-
 ## Eszköz és keretek
 
 - **Eszköz:** Claude Code (Anthropic, Claude Opus modell), terminálban, a repository-ban futtatva.

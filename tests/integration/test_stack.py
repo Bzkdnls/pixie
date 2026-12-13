@@ -116,6 +116,7 @@ def _promql(expr: str) -> str:
 @pytest.mark.parametrize(
     ("service", "host", "reachable"),
     [
+        ("prometheus", "nosuchhost", False),  # a próba maga is megkülönböztet
         ("prometheus", "backend", True),
         ("prometheus", "frontend", True),
         ("prometheus", "db", False),
@@ -127,8 +128,18 @@ def _promql(expr: str) -> str:
     ],
 )
 def test_observability_network_segmentation(service: str, host: str, *, reachable: bool) -> None:
-    probe = f"getent hosts {host} >/dev/null 2>&1 || nslookup {host} >/dev/null 2>&1"
-    assert (_sh(service, probe).returncode == 0) is reachable
+    """Névfeloldás a megfigyelési konténerekből (bennük csak a busybox ``wget`` van meg).
+
+    A ``wget`` névfeloldási hibánál ``bad address``-t ír; minden más kimenet (siker, elutasított
+    kapcsolat) azt jelenti, hogy a név feloldható, tehát a két konténer egy hálózaton van.
+    """
+    r = _sh(service, f"wget -q -T 3 -O /dev/null http://{host}:1/ 2>&1; echo rc=$?")
+    out = r.stdout
+    # maga a próba fusson le, különben a "nem érhető el" esetek hamisan zöldek lennének
+    assert r.returncode == 0, r.stderr
+    assert "rc=" in out, out
+    assert "not found" not in out, out
+    assert ("bad address" not in out) is reachable, out
 
 
 def test_grafana_published_only_on_localhost() -> None:

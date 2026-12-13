@@ -59,12 +59,14 @@ vált láthatóvá. Ezek mutatják, miért nem lehet az ellenőrzést kihagyni:
 | **A backend kiesése alatt a hibák jelentős része 303-ként (sikerként) került a metrikába**, mert a frontend teljes oldalnál popupos átirányítással jelzi a hibát; az elérhetőségi SLI így kevesebb hibát mutatott a valósnál | az élő kiesési kísérlet állapotkód-eloszlása (a kiesés alatt 8,75/s 303 és csak 4/s 503) | a metrika a hiba tényleges kimenetelét (`outcome_status`) rögzíti; unit teszt |
 | A `PixieClipUnavailable` riasztás 3 perc teljes CLIP-kiesés alatt sem sült el, mert az 5 perces ablakban még benne voltak a kiesés előtti sikeres hívások | az élő kiesési kísérlet | arányalapú feltétel 2 perces ablakon; promtool-teszt |
 | A helyreállítási gyakorlat ujjlenyomat-lekérdezése típushiba miatt üres volt, a szkript mégis egyezést jelentett | a gyakorlat kimenetének átolvasása | `ON_ERROR_STOP`, a 13 érték megkövetelése ([recovery.md](recovery.md)) |
+| A megfigyelési konténerek hálózati tesztje `getent`/`nslookup`-ot használt, ami a `prom/prometheus` image-ben nincs meg: a „nem érhető el” esetek így a próba hibája miatt voltak zöldek, a „elérhető” esetek pedig a GitHub Actions futtatón elbuktak | az első CI-futás (`make test-stack`) | busybox `wget`-alapú próba, amely a névfeloldási hibát (`bad address`) különíti el; a próba sikertelen futása a tesztet bukatja; plusz egy nem létező gépnév mint negatív kontroll |
 | A gunicorn 27 vezérlő socketje hibát naplózott a csak olvasható fájlrendszeren (meglévő hiba) | a JSON-naplók átnézése | `control_socket_disable = True` |
 
 ## Korlátok és tanulságok
 
-- A GitHub Actions workflow-t helyben, parancsszinten ellenőriztem; az első valódi futás
-  a pushkor történik, ennek eredményét a CI-futás összesítője rögzíti.
+- A GitHub Actions workflow-t először helyben, parancsszinten ellenőriztem; az első valódi
+  futás egy, a helyi gépen rejtve maradt tesztelési hibát talált (lásd fent), vagyis a helyi
+  ellenőrzés nem helyettesíti a tiszta CI-környezetet.
 - Az AI gyorsan ír nagy mennyiségű, hihetően hangzó szöveget; a dokumentációban ez a
   legnagyobb kockázat, ezért minden tényállítást a kódhoz kötöttem (fájl, teszt neve).
 - A kísérletek (terhelés, kiesés, helyreállítás) eredményei mérések, nem becslések:

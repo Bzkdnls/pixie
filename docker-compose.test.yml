@@ -10,7 +10,8 @@ services:
       POSTGRES_PASSWORD: test
     secrets: [db_app_password]
     ports: ["127.0.0.1:55432:5432"]
-    tmpfs: [/var/lib/postgresql/data]
+    # a db nem rootként fut (src/database/Dockerfile), ezért a tmpfs eleve a postgres (999) tulajdona
+    tmpfs: ["/var/lib/postgresql/data:uid=999,gid=999,mode=0700"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pixie_owner -d pixie"]
       interval: 2s

@@ -60,7 +60,22 @@ vált láthatóvá. Ezek mutatják, miért nem lehet az ellenőrzést kihagyni:
 | A `PixieClipUnavailable` riasztás 3 perc teljes CLIP-kiesés alatt sem sült el, mert az 5 perces ablakban még benne voltak a kiesés előtti sikeres hívások | az élő kiesési kísérlet | arányalapú feltétel 2 perces ablakon; promtool-teszt |
 | A helyreállítási gyakorlat ujjlenyomat-lekérdezése típushiba miatt üres volt, a szkript mégis egyezést jelentett | a gyakorlat kimenetének átolvasása | `ON_ERROR_STOP`, a 13 érték megkövetelése ([recovery.md](recovery.md)) |
 | A megfigyelési konténerek hálózati tesztje `getent`/`nslookup`-ot használt, ami a `prom/prometheus` image-ben nincs meg: a „nem érhető el” esetek így a próba hibája miatt voltak zöldek, a „elérhető” esetek pedig a GitHub Actions futtatón elbuktak | az első CI-futás (`make test-stack`) | busybox `wget`-alapú próba, amely a névfeloldási hibát (`bad address`) különíti el; a próba sikertelen futása a tesztet bukatja; plusz egy nem létező gépnév mint negatív kontroll |
+| Az AI-generált Trivy-ellenőrző parancs zsh alatt hibás image-nevet adott (`$img:latest` → a zsh `:l` módosítója miatt `pixie-backendatest`), a szkript pedig az üres kimenetet próbálta feldolgozni | a hibaüzenet elolvasása, nem az összesítő | `${img}:latest` |
 | A gunicorn 27 vezérlő socketje hibát naplózott a csak olvasható fájlrendszeren (meglévő hiba) | a JSON-naplók átnézése | `control_socket_disable = True` |
+
+## Az artifactlánc kialakításánál hozott szakmai döntések
+
+A kényelmesebb, de gyengébb megoldások helyett mindenhol a kockázatot ténylegesen csökkentő
+változatot választottuk, és ezt ellenőrzéssel igazoltuk:
+
+- a szkennerek digestre rögzített Docker-image-ként futnak (kevesebb harmadik féltől származó
+  kód magas jogosultsággal, helyben és a CI-ban azonos verzió);
+- a Gitleaks-kivétel csak a CLIP Dockerfile-jára és csak 64 jegyű hexadecimális értékre
+  vonatkozik, és egy negatív kontrollal (egy kamu kulcs egy másik fájlban) igazoltuk, hogy
+  máshol a szabály továbbra is jelez;
+- a db-image `gosu`-sebezhetőségeire nem kivétel került, hanem a konténer nem rootként fut, és
+  a `gosu` el lett távolítva; ezt a tesztadatbázis tmpfs-ével, a meglévő fejlesztői kötettel és
+  a helyreállítási gyakorlattal is kipróbáltuk.
 
 ## Korlátok és tanulságok
 

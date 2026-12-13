@@ -83,13 +83,15 @@ make test-stack        # a futó teljes stacken (make up után): izoláció, har
                        # metrikagyűjtés, dashboard, naplókorreláció
 make check-observability  # Prometheus-konfiguráció + a riasztási szabályok unit tesztjei (promtool)
 make recovery-drill    # mentés → adatvesztés → visszaállítás → ellenőrzés, külön stackben
+make security-scan     # Gitleaks (git-előzmény) + Trivy (uv.lock, Dockerfile-ok, image-ek), a CI kapujával
+make sbom              # SPDX + CycloneDX SBOM image-enként: reports/sbom/
 ```
 
 | Csomag | Tesztek | Mit fed le |
 |---|---|---|
 | `tests/unit` | 80 | Képfeldolgozás, hashtagek, tokenek, CLIP-kliens és -szerver, frontend oldalak és htmx-válaszok (mockolt backenddel), metrikák, kérésazonosító, JSON-naplók |
 | `tests/integration/test_api.py` | 13 | A teljes API valódi adatbázison, a korlátozott `pixie_app` szerepkörrel (a GRANT-ok is tesztelve vannak), a beágyazási metrikákkal |
-| `tests/integration/test_stack.py` | 29 | Hálózati szegmentáció (a megfigyelési hálózatokkal együtt), publikált portok, belső token, non-root + read-only, a valódi CLIP-modell rangsorolása, metrikagyűjtés, provisionált dashboard, naplókorreláció |
+| `tests/integration/test_stack.py` | 31 | Hálózati szegmentáció (a megfigyelési hálózatokkal együtt), publikált portok, belső token, non-root + read-only, a valódi CLIP-modell rangsorolása, metrikagyűjtés, provisionált dashboard, naplókorreláció |
 | `observability/prometheus/tests` | 7 forgatókönyv | A riasztási és SLI-szabályok (promtool) |
 
 ### Folyamatos integráció (GitHub Actions)
@@ -103,6 +105,8 @@ az helyben is reprodukálható.
 | `lint` | `make lint`, `make typecheck`, `make check-observability` | Gyors, olcsó hibák kiszűrése elsőként, a riasztási szabályokkal együtt |
 | `unit` | `make test` lefedettséggel, Python 3.12 és 3.13 mátrixon | A backend/frontend image 3.12-es, a CLIP image (distroless Debian 13) 3.13-as Pythonnal fut |
 | `integration` | `make test-integration` | Valódi PostgreSQL + pgvector, a korlátozott DB-szerepkörrel; a vektoros keresés és a GRANT-ok csak így ellenőrizhetők |
+| `security` | `make scan-secrets`, `make scan-repo` | Titkok a teljes git-előzményben, függőség-sebezhetőségek (`uv.lock`), Dockerfile-hibák; SARIF a Code Scanningbe |
+| `images` | image-enként: build → Trivy-kapu → SBOM → push (main / `v*`) → cosign-aláírás és SBOM-attestáció | Sérülékeny (javítható HIGH/CRITICAL) image nem kerül a registrybe; a közzétett image eredete ellenőrizhető ([docs/supply-chain.md](docs/supply-chain.md)) |
 | `stack` | `make up`, `make test-stack`, `make loadgen`, `make recovery-drill` | Az összes image buildje, a teljes stack ellenőrzése (izoláció, hardening, valódi CLIP-modell, metrikák), SLI-pillanatkép terhelés után és a helyreállítási gyakorlat; csak a `lint` és `unit` sikere után indul, mert ez a legdrágább |
 
 Bizonyítékok minden futásnál: JUnit XML és lefedettségi riport artifactként (30 napig
@@ -197,6 +201,16 @@ Teszt: `test_login_rate_limit_survives_failed_attempts`.
 
 Definíciók, mért eredmények és a kiesési kísérlet: [docs/observability.md](docs/observability.md).
 
+## Artifactok, biztonsági vizsgálat, SBOM
+
+- **Image-ek:** `ghcr.io/<tulajdonos>/pixie-{backend,frontend,clip,migrate,db}`, címkék:
+  `sha-<commit>` (megváltoztathatatlan, a telepítés ezt használja), `main`, illetve `1.2.3` a `v1.2.3` git-címkéből.
+- **Kapu:** a CI a push *előtt* vizsgál; javítható HIGH/CRITICAL sebezhetőségnél, titoknál vagy
+  Dockerfile-hibánál elbukik. Jelenleg mind az 5 image-ben 0 javítható HIGH/CRITICAL.
+- **SBOM:** Syft, SPDX + CycloneDX; aláírt attestációként a registryben is.
+- **Aláírás:** cosign keyless (GitHub OIDC), hosszú életű kulcs nélkül; ellenőrzés: [docs/supply-chain.md](docs/supply-chain.md#aláírás-és-ellenőrzés).
+- **Függőségfrissítés:** Dependabot (Actions, uv, alap-image-ek), a PR-eken a teljes CI fut.
+
 ## Mentés és helyreállítás
 
 `make backup` futó rendszerről konzisztens mentést készít (`backups/`), `make restore FILE=…`
@@ -213,6 +227,7 @@ projektben futtatja le; a CI minden futásnál végrehajtja. Eljárás és mért
 | [docs/adr/](docs/adr/) | Architektúra-döntések indoklással és elvetett alternatívákkal |
 | [docs/observability.md](docs/observability.md) | Metrikák, SLI/SLO, riasztások, dashboard, kiesési kísérlet eredménye |
 | [docs/recovery.md](docs/recovery.md) | Mentési és visszaállítási eljárás, a kipróbált gyakorlat jegyzőkönyve |
+| [docs/supply-chain.md](docs/supply-chain.md) | Image-ek és címkék, biztonsági vizsgálat és eredménye, SBOM, aláírás, titokkezelés és -rotáció |
 | [docs/ai-usage.md](docs/ai-usage.md) | Az AI-támogatott munkafolyamat és ellenőrzése |
 
 ## Repository felépítése

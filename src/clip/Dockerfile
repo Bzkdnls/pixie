@@ -72,6 +72,8 @@ EOF
 
 # ---- futtatókörnyezet ----
 FROM gcr.io/distroless/python3-debian13:nonroot
+# a :nonroot alap is ezzel fut; explicit, hogy a Dockerfile-ból is látszódjon (Trivy DS-0002)
+USER 65532:65532
 COPY --from=deps   /opt/site /opt/site
 COPY --from=models /models   /models
 COPY src/clip/src/pixie_clip /opt/site/pixie_clip

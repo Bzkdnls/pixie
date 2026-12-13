@@ -77,6 +77,12 @@ def test_containers_run_as_non_root_with_readonly_fs() -> None:
         assert _py(service, "open('/x', 'w')").returncode != 0, service
 
 
+def test_database_runs_as_non_root_without_gosu() -> None:
+    """A db image eleve a postgres felhasználóval fut, a gosu el van távolítva (Trivy-kapu)."""
+    r = _run("docker", "compose", "exec", "-T", "db", "sh", "-c", "id -u; command -v gosu || true")
+    assert r.stdout.split() == ["999"], r.stdout
+
+
 def test_clip_real_model_ranks_text_correctly() -> None:
     """A valódi modell: egy piros kép a 'red' leírásához áll közelebb, mint a 'blue'-hoz."""
     code = """

@@ -6,11 +6,15 @@
 #   integration  API-tesztek valódi PostgreSQL + pgvector adatbázison
 #   stack        a teljes compose stack buildje, végponttól végpontig tartó tesztje
 #                és a helyreállítási gyakorlat (mentés → adatvesztés → visszaállítás)
+#   security     titkok a git-előzményben (Gitleaks), függőségek, titkok és Dockerfile-hibák (Trivy)
+#   images       image-enként: build → Trivy-kapu → SBOM → (main / v* tag esetén) push a GHCR-be,
+#                cosign-aláírás és SBOM-attestáció. Részletek: docs/supply-chain.md
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   pull_request:
   workflow_dispatch:
 
@@ -194,3 +198,186 @@ jobs:
           name: stack-reports
           path: reports/
           retention-days: 30
+
+  security:
+    name: Biztonsági vizsgálat (titkok, függőségek, konfiguráció)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # SARIF feltöltése a GitHub Code Scanningbe
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a Gitleaks a teljes előzményt vizsgálja
+      - name: make scan-secrets
+        run: make scan-secrets
+      - name: make scan-repo
+        run: make scan-repo TRIVY_CACHE="$RUNNER_TEMP/trivy"
+      - name: Trivy SARIF (minden súlyosság, a Code Scanning felületére)
+        if: always()
+        run: |
+          mkdir -p reports
+          docker run --rm -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" -v "$PWD:/repo" -w /repo \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            fs -q --scanners vuln,secret,misconfig --skip-dirs secrets --format sarif \
+            -o reports/trivy-repo.sarif .
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        # csak riport (a kapu a Trivy-lépés); a Code Scanning hiánya ne buktassa a jobot
+        continue-on-error: true
+        if: always() && github.event.pull_request.head.repo.fork != true
+        with:
+          sarif_file: reports/trivy-repo.sarif
+          category: trivy-repo
+
+  images:
+    name: Image (${{ matrix.service }})
+    needs: [lint, unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push a GHCR-be
+      id-token: write # cosign keyless aláírás (GitHub OIDC)
+      security-events: write # SARIF
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {service: backend, context: ., file: src/backend/Dockerfile}
+          - {service: frontend, context: ., file: src/frontend/Dockerfile}
+          - {service: clip, context: ., file: src/clip/Dockerfile}
+          - {service: migrate, context: ., file: src/database/Dockerfile.tools}
+          - {service: db, context: src/database, file: src/database/Dockerfile}
+    env:
+      # csak a main és a verziócímkék (v1.2.3) kerülnek a registrybe; PR-en build + vizsgálat
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      SYFT: anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image neve
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pixie-${{ matrix.service }}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # sha-<commit>: megváltoztathatatlan, ezt használja a telepítés; main: a legutóbbi
+          # main build; 1.2.3 / 1.2: verziócímkéből
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=pixie-${{ matrix.service }}
+            org.opencontainers.image.description=Pixie ${{ matrix.service }} szolgáltatás
+
+      # 1. build a helyi Dockerbe: a vizsgálat a push ELŐTT fut, sérülékeny image nem kerül ki
+      - name: Build (vizsgálathoz)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          pull: true # friss alap-image (biztonsági javítások)
+          load: true
+          tags: pixie-scan/${{ matrix.service }}:ci
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+          provenance: false
+      - name: Trivy-kapu (javítható HIGH/CRITICAL → hiba)
+        run: |
+          mkdir -p reports
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" "$TRIVY" image -q --scanners vuln \
+            --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL pixie-scan/${{ matrix.service }}:ci
+      - name: Trivy-riport (minden súlyosság) és összesítő
+        if: always()
+        run: |
+          run_trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" -v "$PWD/reports:/out" "$TRIVY" image -q \
+            --scanners vuln "$@" pixie-scan/${{ matrix.service }}:ci; }
+          run_trivy --format sarif -o /out/trivy-${{ matrix.service }}.sarif
+          run_trivy --format json -o /out/trivy-${{ matrix.service }}.json
+          python3 - "reports/trivy-${{ matrix.service }}.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import collections, json, sys
+          d = json.load(open(sys.argv[1]))
+          total, fixable = collections.Counter(), collections.Counter()
+          for r in d.get("Results", []):
+              for v in r.get("Vulnerabilities") or []:
+                  total[v["Severity"]] += 1
+                  fixable[v["Severity"]] += bool(v.get("FixedVersion"))
+          print(f"### Trivy: pixie-${{ matrix.service }}\n")
+          print("| Súlyosság | Összes | Javítható |\n|---|---|---|")
+          for sev in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"):
+              print(f"| {sev} | {total[sev]} | {fixable[sev]} |")
+          PY
+      - name: SBOM (SPDX + CycloneDX, Syft)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/out" \
+            "$SYFT" docker:pixie-scan/${{ matrix.service }}:ci -q \
+            -o spdx-json=/out/sbom-${{ matrix.service }}.spdx.json \
+            -o cyclonedx-json=/out/sbom-${{ matrix.service }}.cdx.json
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        # csak riport (a kapu a Trivy-lépés); a Code Scanning hiánya ne buktassa a jobot
+        continue-on-error: true
+        if: always() && github.event.pull_request.head.repo.fork != true
+        with:
+          sarif_file: reports/trivy-${{ matrix.service }}.sarif
+          category: trivy-image-${{ matrix.service }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: image-reports-${{ matrix.service }}
+          path: reports/
+          retention-days: 90
+
+      # 2. push (csak main / v* tag): ugyanaz a build a cache-ből, BuildKit-provenance-szel
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        name: Push a GHCR-be
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          provenance: mode=max
+          sbom: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.PUBLISH == 'true'
+      - name: Aláírás és SBOM-attestáció (cosign, keyless)
+        if: env.PUBLISH == 'true'
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type spdxjson --predicate "reports/sbom-${{ matrix.service }}.spdx.json" "$REF"
+          # ellenőrzés: az aláírás ebből a repóból, GitHub Actionsből származik
+          cosign verify "$REF" \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          cosign verify-attestation "$REF" --type spdxjson \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          {
+            echo "### Közzétéve: pixie-${{ matrix.service }}"
+            echo '```'
+            echo "$REF"
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+            echo "Aláírás és SPDX SBOM-attestáció ellenőrizve (cosign verify)."
+          } >> "$GITHUB_STEP_SUMMARY"

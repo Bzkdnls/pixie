@@ -16,3 +16,4 @@ A korábban meghozott döntéseket utólag, a kód és a kommentek alapján rög
 | [0008](0008-megfigyelhetoseg-prometheus-grafana.md) | Megfigyelhetőség: Prometheus + Grafana, JSON-naplók a stdout-on | elfogadva |
 | [0009](0009-uv-workspace-monorepo.md) | Monorepo uv workspace-szel, egy lock fájllal | elfogadva |
 | [0010](0010-logikai-mentes-pg-dump.md) | Mentés: logikai pg_dump, automatizált helyreállítási gyakorlattal | elfogadva |
+| [0011](0011-artifact-lanc-ghcr-trivy-cosign.md) | Artifactlánc: GHCR, Trivy-kapu a push előtt, SBOM, cosign keyless aláírás | elfogadva |

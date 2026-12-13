@@ -1,0 +1,9 @@
+# Gitleaks: az alapszabályok + szűk, indokolt kivételek (CI: security job).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A CLIP-modellfájlok nyilvános sha256-ellenőrzőösszegei (a build ezekkel ellenőrzi a letöltést), nem titkok"
+condition = "AND"
+paths = ['''^src/clip/Dockerfile$''']
+regexes = ['''^[0-9a-f]{64}$''']

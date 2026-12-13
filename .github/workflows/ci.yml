@@ -75,7 +75,7 @@ jobs:
       - name: make test
         run: >-
           make test PYTEST_ARGS="--junitxml=reports/unit.xml
-          --cov=pixie_api --cov=pixie_web --cov=pixie_clip --cov=pixie_db
+          --cov=pixie_api --cov=pixie_web --cov=pixie_clip
           --cov-report=xml:reports/coverage-unit.xml --cov-report=term"
       - name: Lefedettségi összesítő
         if: always()

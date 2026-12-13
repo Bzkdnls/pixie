@@ -132,7 +132,13 @@ def test_rejects_oversized_image_without_reading(server: tuple[str, int]) -> Non
 
 
 def test_rejects_chunked(server: tuple[str, int]) -> None:
+    # csak a fejlécek: a szerver a törzs beolvasása nélkül válaszol és bont; ha a kliens a
+    # törzset is küldené, a bontás után BrokenPipeError-t kaphatna (versenyhelyzet a CI-ban)
     conn = http.client.HTTPConnection(*server, timeout=5)
-    conn.request("POST", "/embed/image", body=iter([b"abc"]), encode_chunked=True)
-    assert conn.getresponse().status == 411
+    conn.putrequest("POST", "/embed/image")
+    conn.putheader("Transfer-Encoding", "chunked")
+    conn.endheaders()
+    resp = conn.getresponse()
+    assert resp.status == 411
+    assert resp.getheader("Connection") == "close"
     conn.close()

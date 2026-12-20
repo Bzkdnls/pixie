@@ -223,7 +223,7 @@ jobs:
             aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             fs -q --scanners vuln,secret,misconfig --skip-dirs secrets --format sarif \
             -o reports/trivy-repo.sarif .
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         # csak riport (a kapu a Trivy-lépés); a Code Scanning hiánya ne buktassa a jobot
         continue-on-error: true
         if: always() && github.event.pull_request.head.repo.fork != true
@@ -323,7 +323,7 @@ jobs:
             "$SYFT" docker:pixie-scan/${{ matrix.service }}:ci -q \
             -o spdx-json=/out/sbom-${{ matrix.service }}.spdx.json \
             -o cyclonedx-json=/out/sbom-${{ matrix.service }}.cdx.json
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         # csak riport (a kapu a Trivy-lépés); a Code Scanning hiánya ne buktassa a jobot
         continue-on-error: true
         if: always() && github.event.pull_request.head.repo.fork != true
